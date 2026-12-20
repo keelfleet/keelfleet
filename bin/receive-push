@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// The other half of a push to a folder on this computer (lib/server-merge.js, S15). git starts it with the path it would open, as the
+// last argument. That one repository is looked for here, its settings are checked, and git opens that folder and no other.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const G = require(path.join(__dirname, '..', 'lib', 'git.js'));
+const { scrub } = require(path.join(__dirname, '..', 'lib', 'agentenv.js'));
+
+const asked = process.argv.at(-1);
+const no = (why) => { console.error(`Keelfleet didn't push: ${why}`); process.exit(1); };
+// native: as the system follows links and "..", which the other one works out by itself.
+const there = (f) => { try { fs.lstatSync(f); return true; } catch { return false; } };
+// The folder with git's own records: a repository's .git, what a .git file points to, or a bare repository itself.
+function repository() {
+  for (const f of [`${asked}/.git`, asked, `${asked}.git/.git`, `${asked}.git`]) { // the places git looks, in its order
+    let st; try { st = fs.statSync(f); } catch (e) { if (!['ENOENT', 'ENOTDIR'].includes(e.code)) no(`${f} can't be read (${e.code}).`); continue; }
+    if (st.isDirectory() && there(path.join(f, 'HEAD'))) return fs.realpathSync.native(f);
+    const m = st.isFile() && st.size < 5000 && /^gitdir: (.+)\n?$/.exec(fs.readFileSync(f, 'utf8')); if (m) return fs.realpathSync.native(path.resolve(path.dirname(f), m[1]));
+  }
+  return no(`there is no repository at ${asked}.`);
+}
+(async () => {
+  if (asked.startsWith('~')) no('write the full path of that folder.'); // git would look in somebody's home folder
+  const dir = repository(); if (there(`${dir}/.git`)) no(`${dir} has another repository in it.`); // git would open that one
+  await G.ownProgramsAt(dir);
+  const git = spawn('git', [...G.SAFE, '-c', 'core.fsmonitor=false', 'receive-pack', dir], { stdio: 'inherit', env: scrub(process.env).env });
+  git.on('error', (e) => no(e.message)); git.on('exit', (code) => process.exit(code === null ? 1 : code));
+})().catch((e) => no(e.message));

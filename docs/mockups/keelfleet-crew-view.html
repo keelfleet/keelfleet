@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keelfleet — Crew view (concept)</title>
+<style>
+:root{
+  --bg:#FBFAF6; --panel:#FFFFFF; --line:#E4E0D5; --ink:#0B1B2B; --ink2:#3A4756; --ink3:#6B7684;
+  --accent:#0E7C86; --accent2:#DDF1F0;
+  --ok:#16A34A; --ok2:#E7F6EC; --wait:#EA7A1C; --wait2:#FFF1E4; --bad:#DC2626; --bad2:#FDECEC;
+  --rev:#7C3AED; --rev2:#F2ECFE; --idle:#A1A6B3;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px}
+.logo svg{width:26px;height:26px}
+.proj{margin-left:8px;font-size:13px;color:var(--ink2);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.tabs{margin-left:auto;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px}
+.tabs span{padding:5px 12px;border-radius:7px;font-size:13px;color:var(--ink2);cursor:default}
+.tabs span.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.concept{font-size:11.5px;color:var(--accent);background:var(--accent2);padding:3px 9px;border-radius:99px;font-weight:600}
+
+/* needs you */
+.needs{margin:16px 20px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.needs h2{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.cnt{background:var(--wait);color:#fff;border-radius:99px;font-size:11px;padding:1px 8px}
+.nitems{display:flex;gap:10px;flex-wrap:wrap}
+.nitem{flex:1;min-width:300px;display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-left:3px solid var(--wait);border-radius:10px;padding:10px 12px;transition:opacity .4s, transform .4s}
+.nitem.gone{opacity:0;transform:translateY(-6px)}
+.nitem .t{flex:1}
+.nitem .t b{font-weight:600}
+.nitem .t small{display:block;color:var(--ink3);font-size:12px}
+.nitem code{font-family:var(--mono);font-size:12px;background:var(--bg);padding:1px 6px;border-radius:5px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font:600 12.5px inherit;font-family:inherit;cursor:pointer;color:var(--ink)}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn:hover{filter:brightness(.96)}
+.allclear{color:var(--ink3);font-size:13px}
+
+/* main */
+main{display:grid;grid-template-columns:1fr 300px;gap:16px;padding:16px 20px 30px}
+.chart{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:810px;overflow:hidden}
+.chart h3{position:absolute;top:14px;left:16px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3)}
+.pulse{position:absolute;top:12px;right:14px;display:flex;gap:12px;font-size:12px;color:var(--ink2)}
+.pulse i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
+svg.edges path{transition:opacity .2s}
+svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lvl{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:28px}
+.node{position:relative;width:200px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;transition:box-shadow .2s,border-color .3s,transform .15s,opacity .2s;z-index:2}
+.node:hover{transform:translateY(-2px);box-shadow:0 8px 22px -10px rgba(0,0,0,.25)}
+.node .top{display:flex;align-items:center;gap:9px}
+.av{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;flex:none}
+.node .nm{font-weight:650;font-size:14px}
+.node .rl{font-size:11.5px;color:var(--ink3)}
+.st{margin-top:8px;font-size:12px;color:var(--ink2);display:flex;gap:6px;align-items:flex-start}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;margin-top:4px}
+.node.working{border-color:#CFEBD8}.node.working .dot{background:var(--ok);animation:ping 1.6s infinite}
+.node.waiting{border-color:var(--wait);box-shadow:0 0 0 4px var(--wait2)}.node.waiting .dot{background:var(--wait)}
+.node.blocked{border-color:var(--bad);box-shadow:0 0 0 4px var(--bad2)}.node.blocked .dot{background:var(--bad)}
+.node.review{border-color:#DCCBFB}.node.review .dot{background:var(--rev)}
+.node.idle .dot{background:var(--idle)}
+.eng{position:absolute;top:9px;right:10px;font-size:10px;font-family:var(--mono);color:var(--ink3)}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(22,163,74,.45)}100%{box-shadow:0 0 0 7px rgba(22,163,74,0)}}
+.elabel{position:absolute;transform:translate(-50%,-50%);font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap;z-index:3;pointer-events:none;transition:opacity .4s}
+.elabel.wait{background:var(--wait);color:#fff}
+.elabel.bad{background:var(--bad);color:#fff}
+.elabel.flow{background:var(--accent2);color:var(--accent)}
+.row-label{position:absolute;left:16px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);font-weight:600}
+.node.you{background:#0B1B2B;border-color:#0B1B2B;color:#fff;width:240px}
+.node.you .rl{color:#A9B7C4}.node.you .st{color:#C9D6E2}
+.chip{display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px}
+.chip.wait{background:var(--wait2);color:#B4530F}
+.chip.bad{background:var(--bad2);color:var(--bad)}
+.chip.you{background:#0B1B2B;color:#fff}
+.owes{position:absolute;top:-11px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--wait);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;box-shadow:0 0 0 3px #fff;z-index:4}
+.chart.focus .node{opacity:.35}
+.chart.focus .node.hl{opacity:1}
+.chart.focus svg path{opacity:.15}
+.chart.focus svg path.hl{opacity:1}
+.legend{position:absolute;bottom:12px;left:16px;display:flex;gap:16px;font-size:11.5px;color:var(--ink2);flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend b{display:inline-block;width:22px;height:0;border-top:2.5px solid}
+
+/* side */
+aside{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h4{font-size:13px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:13px inherit;font-family:inherit;resize:none;height:72px;outline:none}
+textarea:focus{border-color:var(--accent)}
+.row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.row .btn{flex:1}
+.q{font-size:12.5px;color:var(--ink2);padding:7px 0;border-top:1px dashed var(--line);display:flex;justify-content:space-between;gap:8px}
+.q:first-of-type{border-top:0}
+.q b{color:var(--ink);font-weight:600}
+.q .age{color:var(--wait);font-weight:600;white-space:nowrap}
+.hint{font-size:12px;color:var(--ink3);margin-top:8px}
+
+/* drawer */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:420px;background:#fff;border-left:1px solid var(--line);box-shadow:-20px 0 50px -20px rgba(0,0,0,.25);transform:translateX(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;z-index:20}
+.drawer.open{transform:none}
+.dh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dh .x{margin-left:auto;cursor:pointer;font-size:20px;color:var(--ink3)}
+.dtabs{display:flex;gap:6px;padding:10px 16px 0}
+.dtabs span{font-size:12.5px;padding:5px 10px;border-radius:7px;color:var(--ink2)}
+.dtabs span.on{background:var(--bg);color:var(--ink);font-weight:600}
+.msgs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:86%;padding:9px 12px;border-radius:12px;font-size:13px}
+.b.a{background:var(--bg);align-self:flex-start;border-bottom-left-radius:4px}
+.b.u{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.tool{align-self:flex-start;font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink2);background:#fff}
+.tool b{color:var(--ok)}
+.perm{align-self:stretch;border:1.5px solid var(--wait);border-radius:10px;padding:10px 12px;background:var(--wait2)}
+.perm code{font-family:var(--mono);font-size:12px}
+.din{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.din input{flex:1;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:13px inherit;font-family:inherit;outline:none}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.12);opacity:0;pointer-events:none;transition:opacity .3s;z-index:15}
+.scrim.on{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#0B1B2B"/><path d="M7 17.5h18l-3.2 5.2a2 2 0 0 1-1.7 1H11.9a2 2 0 0 1-1.7-1L7 17.5Z" fill="#7CD0D6"/><path d="M16 6v11.5M16 6l6 8.5h-6" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    Keelfleet
+  </div>
+  <span class="proj">checkout-service ▾</span>
+  <span class="concept">Concept: Crew view</span>
+  <div class="tabs"><span class="on">Crew</span><span>Cards</span><span>Tasks</span><span>Developer</span></div>
+</header>
+
+<section class="needs" id="needs">
+  <h2>Needs you <span class="cnt" id="ncnt">2</span></h2>
+  <div class="nitems" id="nitems">
+    <div class="nitem" id="n1">
+      <div class="t"><b>Builder</b> wants to install a package <code>npm install stripe</code>
+        <small>Not on the allowlist, so it came to you · <span data-age="n1">2m</span></small></div>
+      <button class="btn" onclick="deny()">Deny</button>
+      <button class="btn pri" onclick="approve()">Approve</button>
+    </div>
+    <div class="nitem" id="n2">
+      <div class="t"><b>Architect</b> has waited on the <b>Captain</b> for a design approval
+        <small>Captain is busy reviewing the Critic's report · <span data-age="n2">6m</span></small></div>
+      <button class="btn" onclick="nudge()">Nudge Captain</button>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div class="chart" id="chart">
+    <h3>Crew</h3>
+    <div class="pulse">
+      <span><i style="background:var(--ok)"></i><b id="pw">3</b> working</span>
+      <span><i style="background:var(--wait)"></i><b id="pa">2</b> waiting</span>
+      <span><i style="background:var(--bad)"></i><b id="pb">1</b> blocked</span>
+      <span><i style="background:var(--idle)"></i>1 idle</span>
+    </div>
+    <svg class="edges" id="edges"></svg>
+    <div class="row-label" style="top:84px">You</div>
+    <div class="row-label" style="top:258px">Command</div>
+    <div class="row-label" style="top:424px">Leads &amp; reviewers</div>
+    <div class="row-label" style="top:600px">Crew</div>
+
+    <div class="lvl" style="top:62px">
+      <div class="node you" id="you">
+        <span class="owes" id="owes-you">1 waiting on you</span>
+        <div class="top"><div class="av" style="background:#0E7C86">★</div><div><div class="nm">You</div><div class="rl">The human · final say</div></div></div>
+        <div class="st">Approve risky steps and merges. Nothing ships without you.</div>
+      </div>
+    </div>
+    <div class="lvl" style="top:232px">
+      <div class="node working" id="captain" data-name="Captain">
+        <span class="owes" id="owes">1 waiting on Captain</span>
+        <span class="eng">claude</span>
+        <div class="top"><div class="av" style="background:#0B1B2B">C</div><div><div class="nm">Captain</div><div class="rl">Manager</div></div></div>
+        <div class="st"><span class="dot"></span><span id="s-captain">Reviewing the Critic's report on #a3f2</span></div>
+      </div>
+    </div>
+    <div class="lvl" style="top:398px;gap:60px">
+      <div class="node waiting" id="architect" data-name="Architect">
+        <span class="eng">claude</span>
+        <div class="top"><div class="av" style="background:#4F46E5">A</div><div><div class="nm">Architect</div><div class="rl">Tech lead</div></div></div>
+        <div class="st"><span class="dot"></span><span id="s-architect">Payments design ready for approval</span></div>
+        <span class="chip wait" id="c-architect">⏳ Waiting on Captain · <span data-age="n2">6m</span></span>
+      </div>
+      <div class="node review" id="critic" data-name="Critic">
+        <span class="eng">codex</span>
+        <div class="top"><div class="av" style="background:#7C3AED">R</div><div><div class="nm">Critic</div><div class="rl">Code reviewer</div></div></div>
+        <div class="st"><span class="dot"></span><span>Reviewing "Refund webhook" · medium risk</span></div>
+      </div>
+    </div>
+    <div class="lvl" style="top:574px;gap:22px">
+      <div class="node waiting" id="builder" data-name="Builder">
+        <span class="eng">claude</span>
+        <div class="top"><div class="av" style="background:#0E7C86">B</div><div><div class="nm">Builder</div><div class="rl">Developer</div></div></div>
+        <div class="st"><span class="dot"></span><span id="s-builder">Apple Pay at checkout · paused</span></div>
+        <span class="chip you" id="c-builder">Waiting on you · <span data-age="n1">2m</span></span>
+      </div>
+      <div class="node blocked" id="qa" data-name="QA">
+        <span class="eng">codex</span>
+        <div class="top"><div class="av" style="background:#DC2626">Q</div><div><div class="nm">QA</div><div class="rl">QA engineer</div></div></div>
+        <div class="st"><span class="dot"></span><span id="s-qa">Checkout e2e tests</span></div>
+        <span class="chip bad" id="c-qa">⛔ Blocked by Builder · needs its branch</span>
+      </div>
+      <div class="node working" id="docs" data-name="Docs">
+        <span class="eng">opencode</span>
+        <div class="top"><div class="av" style="background:#16A34A">W</div><div><div class="nm">Docs</div><div class="rl">Docs</div></div></div>
+        <div class="st"><span class="dot"></span><span>Writing the payments README section</span></div>
+      </div>
+      <div class="node idle" id="designer" data-name="Designer">
+        <span class="eng">gemini</span>
+        <div class="top"><div class="av" style="background:#D9822B">D</div><div><div class="nm">Designer</div><div class="rl">Developer</div></div></div>
+        <div class="st"><span class="dot"></span><span>Idle 4m · no task</span></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><b style="border-color:var(--wait)"></b>waiting on (points at who's holding it up)</span>
+      <span><b style="border-color:var(--bad)"></b>blocked by</span>
+      <span style="color:var(--ink3)">No line means nothing is stuck. Hover a card to see who it's connected to.</span>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h4>Message the Captain</h4>
+      <textarea placeholder="e.g. Ship Apple Pay before the refund webhook"></textarea>
+      <div class="row"><button class="btn pri">Send</button></div>
+      <div class="row"><button class="btn">Pause all</button><button class="btn">Resume all</button><button class="btn">+ Teammate</button></div>
+    </div>
+    <div class="card">
+      <h4>Captain's queue</h4>
+      <div class="q"><span><b>Architect</b> · approve payments design</span><span class="age" data-age="q1">6m</span></div>
+      <div class="q"><span><b>Critic</b> · report on #a3f2</span><span class="age" style="color:var(--ink3)">now</span></div>
+      <div class="q"><span><b>Designer</b> · needs a task</span><span class="age" style="color:var(--ink3)">4m</span></div>
+      <p class="hint">What the Captain owes the crew, oldest first. Anything over 5 minutes turns orange.</p>
+    </div>
+    <div class="card">
+      <h4>How to read it</h4>
+      <p class="hint" style="margin:0">Rows show rank: you on top, then the Captain, then leads and reviewers, then the crew. Lines appear only when something is stuck, and each card says who it's waiting on and for how long. Hover a card to light up its connections; click it to open its chat.</p>
+    </div>
+  </aside>
+</main>
+
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="dh"><div class="av" id="dav" style="background:#0E7C86">B</div><div><div class="nm" id="dname" style="font-weight:650">Builder</div><div class="rl" id="drole" style="font-size:12px;color:var(--ink3)">Developer</div></div><span class="x" onclick="closeDrawer()">×</span></div>
+  <div class="dtabs"><span class="on">Chat</span><span>Terminal</span><span>Changes</span><span>Notes</span></div>
+  <div class="msgs" id="msgs"></div>
+  <div class="din"><input placeholder="Message this agent…"><button class="btn pri">Send</button></div>
+</div>
+
+<script>
+const chart = document.getElementById('chart'), svg = document.getElementById('edges');
+const $ = id => document.getElementById(id);
+
+// only live problems get a line: [from, to, kind, id]
+let edges = [
+  ['architect','captain','wait','e-arch'],
+  ['qa','builder','bad','e-qa'],
+  ['builder','you','wait','e-build'],
+];
+function box(id){
+  const c = chart.getBoundingClientRect(), r = $(id).getBoundingClientRect();
+  return {x:r.left-c.left, y:r.top-c.top, w:r.width, h:r.height, cx:r.left-c.left+r.width/2, cy:r.top-c.top+r.height/2};
+}
+const COL = {wait:'#EA7A1C', bad:'#DC2626', flow:'#0E7C86'};
+function draw(){
+  svg.innerHTML = `<defs>${Object.entries(COL).map(([k,c])=>`<marker id="m-${k}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9z" fill="${c}"/></marker>`).join('')}</defs>`;
+  for (const [f,t,kind,id] of edges){
+    const a=box(f), b=box(t); let d;
+    if (Math.abs(a.cy-b.cy)<20){ // same row: short arc under the cards
+      const dir = b.cx<a.cx ? -1 : 1;
+      const sx=a.cx-dir*0, sy=a.y+a.h, ex=b.cx, ey=b.y+b.h+6, lo=sy+34;
+      d=`M${sx} ${sy} C${sx} ${lo} ${ex} ${lo} ${ex} ${ey}`;
+    } else if (t==='you' && f!=='captain'){ // long reach to You: route round the left edge
+      const sx=a.x, sy=a.cy, ex=b.x, ey=b.cy, lx=Math.max(110, Math.min(a.x,b.x)-60);
+      d=`M${sx} ${sy} C${lx} ${sy} ${lx} ${ey} ${ex-6} ${ey}`;
+    } else { // up to a manager
+      const sy=a.y, ey=b.y+b.h+6, ym=(sy+ey)/2;
+      d=`M${a.cx} ${sy} C${a.cx} ${ym} ${b.cx} ${ym} ${b.cx} ${ey}`;
+    }
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',d); p.setAttribute('fill','none'); p.setAttribute('stroke',COL[kind]);
+    p.setAttribute('stroke-width',2.25); p.setAttribute('stroke-linecap','round');
+    if (kind==='flow'){ p.setAttribute('stroke-dasharray','5 6'); p.innerHTML='<animate attributeName="stroke-dashoffset" from="22" to="0" dur="0.8s" repeatCount="indefinite"/>'; }
+    else { p.setAttribute('stroke-dasharray','1 0'); }
+    p.setAttribute('marker-end',`url(#m-${kind})`);
+    p.dataset.from=f; p.dataset.to=t;
+    svg.appendChild(p);
+  }
+}
+addEventListener('resize', draw); setTimeout(draw, 50);
+
+// hover: light up a card's connections
+document.querySelectorAll('.node[data-name]').forEach(n=>{
+  n.addEventListener('mouseenter',()=>{
+    const id=n.id, linked=new Set([id]);
+    svg.querySelectorAll('path').forEach(p=>{ if(p.dataset.from===id||p.dataset.to===id){p.classList.add('hl');linked.add(p.dataset.from);linked.add(p.dataset.to);} });
+    linked.forEach(x=>$(x)&&$(x).classList.add('hl'));
+    chart.classList.add('focus');
+  });
+  n.addEventListener('mouseleave',()=>{
+    chart.classList.remove('focus');
+    document.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));
+  });
+});
+
+let mins = {n1:2, n2:6};
+setInterval(()=>{
+  mins.n1++; mins.n2++;
+  document.querySelectorAll('[data-age=n1]').forEach(x=>x.textContent=mins.n1+'m');
+  document.querySelectorAll('[data-age=n2],[data-age=q1]').forEach(x=>x.textContent=mins.n2+'m');
+}, 6000);
+
+function removeNeed(id){
+  const n=$(id); if(!n) return; n.classList.add('gone');
+  setTimeout(()=>{ n.remove(); const k=document.querySelectorAll('.nitem').length; $('ncnt').textContent=k;
+    if(!k) $('nitems').innerHTML='<span class="allclear">All clear. Nothing needs you right now.</span>'; },400);
+}
+function setNode(id, cls, text){ const n=$(id); n.className='node '+cls; if(text&&$('s-'+id)) $('s-'+id).textContent=text; }
+function chip(id, cls, html){ const c=$('c-'+id); if(!c) return; if(!cls){c.remove();return;} c.className='chip '+cls; c.innerHTML=html; }
+function counts(){
+  const c=s=>document.querySelectorAll('.node.'+s).length;
+  $('pw').textContent=c('working'); $('pa').textContent=c('waiting'); $('pb').textContent=c('blocked');
+}
+function clearYou(){ edges=edges.filter(e=>e[3]!=='e-build'); const o=$('owes-you'); if(o) o.remove(); draw(); }
+function approve(){
+  removeNeed('n1'); chip('builder'); clearYou();
+  setNode('builder','working','Installing stripe, finishing Apple Pay');
+  counts();
+  setTimeout(()=>{
+    edges = edges.filter(e=>e[3]!=='e-qa'); chip('qa');
+    setNode('qa','working','Testing the Apple Pay branch');
+    setNode('builder','review','"Apple Pay at checkout" sent to the Critic');
+    draw(); counts();
+  }, 3000);
+}
+function deny(){
+  removeNeed('n1'); chip('builder'); clearYou();
+  setNode('builder','working','Using the existing payments client instead');
+  counts();
+}
+function nudge(){
+  removeNeed('n2'); edges = edges.filter(e=>e[3]!=='e-arch'); chip('architect');
+  const o=$('owes'); if(o) o.remove();
+  setNode('captain','working','Approved the payments design');
+  setNode('architect','working','Splitting the design into tasks');
+  draw(); counts();
+}
+
+// drawer chat
+const chats = {
+  Builder:[['a','Starting on "Apple Pay at checkout". Reading src/checkout/pay.ts.'],['tool','✓ read src/checkout/pay.ts · 212 lines'],['tool','✓ edited src/checkout/apple.ts · <b>+64</b>'],['perm','Wants to run <code>npm install stripe</code> — waiting for you'],['u','Use the stripe package, it\'s approved.']],
+  Architect:[['a','Payments design is ready: Apple Pay via the existing token service, no new dependencies on the server side.'],['tool','✓ wrote docs/design-apple-pay.md'],['a','Sent to the Captain for approval. I\'ll split it into tasks once it\'s approved.']],
+  QA:[['a','I need the Builder\'s Apple Pay branch merged into my worktree before I can run the checkout tests.'],['tool','✗ npm test · 3 failed (missing apple.ts)'],['a','Marked myself blocked on the Builder.']],
+};
+document.querySelectorAll('.node[data-name]').forEach(n=>n.onclick=()=>{
+  const name=n.dataset.name; $('dname').textContent=name; $('drole').textContent=n.querySelector('.rl').textContent;
+  $('dav').textContent=n.querySelector('.av').textContent; $('dav').style.background=n.querySelector('.av').style.background;
+  const m=chats[name]||[['a',n.querySelector('.st span:last-child').textContent]];
+  $('msgs').innerHTML=m.map(([k,t])=>k==='tool'?`<div class="tool">${t}</div>`:k==='perm'?`<div class="perm">${t}<div class="row"><button class="btn">Deny</button><button class="btn pri">Approve</button></div></div>`:`<div class="b ${k}">${t}</div>`).join('');
+  $('drawer').classList.add('open'); $('scrim').classList.add('on');
+});
+function closeDrawer(){ $('drawer').classList.remove('open'); $('scrim').classList.remove('on'); }
+</script>
+</body>
+</html>

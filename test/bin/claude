@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for Claude Code where it isn't installed, as in CI. It only answers --help; tests give the engine a command of their own.
+echo '--effort --strict-mcp-config --tools --settings --model --system-prompt --append-system-prompt --permission-mode --permission-prompt-tool --include-partial-messages --add-dir --allowedTools --disallowedTools --resume --continue --session-id'

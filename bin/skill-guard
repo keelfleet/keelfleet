@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// Claude Code runs this before it opens a skill (a PreToolUse hook Keelfleet sets). An agent can edit the files in its own
+// worktree, and a skill's header can grant tools or add hooks: so only a copy that is exactly what Keelfleet put there opens.
+// The list it checks against is in Keelfleet's private data folder. Anything unclear is refused.
+const fs = require('fs');
+const path = require('path');
+const no = (why) => { process.stderr.write(`Keelfleet: ${why}\n`); process.exit(2); };
+try {
+  const { hashFolder } = require(path.join(__dirname, '..', 'lib', 'skills.js'));
+  const list = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); const input = JSON.parse(fs.readFileSync(0, 'utf8')).tool_input || {};
+  const name = String(input.skill || input.command || input.name || '').trim().replace(/^\//, '').split(/\s/)[0]; const want = Object.hasOwn(list.copies, name) ? list.copies[name] : null;
+  if (!want) { if (list.only) no(`"${name}" is not one of your approved skills.`); process.exit(0); }
+  if (hashFolder(path.join(list.root, name)) !== want) no(`the skill "${name}" was changed in your worktree, so it stays closed. Keelfleet puts it back with your next task. To change a skill, suggest it with crew skill suggest.`);
+} catch (e) { no(`the skill could not be checked (${e.message}).`); }

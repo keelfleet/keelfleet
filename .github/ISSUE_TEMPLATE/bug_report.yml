@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in Keelfleet doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please don't include access tokens, API keys or private code.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add a teammate with Claude Code
+        2. Assign it a task
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: View
+      options: [Simple, Developer, Not view-specific]
+  - type: input
+    id: engines
+    attributes:
+      label: Agent CLIs and versions
+      placeholder: claude 2.1.0, codex 0.40.0
+  - type: input
+    id: env
+    attributes:
+      label: Keelfleet version, OS, Node.js version, browser
+      placeholder: Keelfleet 0.3.0 (or commit), macOS 15, Node 22, Chrome 140
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Keelfleet's terminal output, the browser console, or `.keelfleet/log.md` from the project.
+      render: text

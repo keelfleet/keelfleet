@@ -1,0 +1,12 @@
+{
+  "plan-the-crew": { "roles": ["manager"], "when": ["goal"] },
+  "route-and-unblock": { "roles": ["manager"], "when": ["help"] },
+  "contract-first-design": { "roles": ["lead"], "when": ["design"] },
+  "project-conventions": { "roles": ["lead"], "when": ["first"], "until": "project-guide" },
+  "build-a-slice": { "roles": ["developer", "junior"], "when": ["build"] },
+  "fix-from-review": { "roles": ["developer", "junior"], "when": ["fix"] },
+  "diff-review": { "roles": ["reviewer"], "when": ["review"] },
+  "security-checklist": { "roles": ["reviewer"], "when": ["risky"] },
+  "test-a-slice": { "roles": ["qa"], "when": ["test"] },
+  "browser-check": { "roles": ["qa"], "when": ["web"] }
+}

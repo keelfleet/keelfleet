@@ -1,0 +1,131 @@
+# Tests and a secret scan on every push to any branch, and on every pull request (also from a fork). The release workflow runs it too.
+# Required check for the main branch: "CI". It passes only when every job below passed, so the matrix can change
+# without touching the branch rules.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: ['**'] # not tags: the release workflow runs this for them
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS only for a release (a version tag): its minutes cost ten times as much as Linux in a private repository.
+        os: ${{ fromJSON(startsWith(github.ref, 'refs/tags/v') && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        node: ['22', 'lts/*'] # the oldest version package.json allows, and the current LTS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: git config --global user.email ci@example.com && git config --global user.name CI
+      - run: npm ci
+      - run: npm run lint
+      - name: Unit and server tests
+        run: npm run test:unit
+        env:
+          KEELFLEET_REQUIRE_TOOLS: '1' # fail, rather than skip, when ps, lsof or Unix sockets are missing
+      - name: Browser tests
+        run: npm run test:browser
+        env:
+          KEELFLEET_REQUIRE_BROWSER: '1' # fail, rather than skip, when Chrome is missing
+
+  sandbox:
+    name: Sandbox mode (Linux, Bubblewrap)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: git config --global user.email ci@example.com && git config --global user.name CI
+      # Ubuntu lets only programs it knows open a user namespace, which Bubblewrap needs.
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap && sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm ci
+      - run: npm run test:sandbox
+        env:
+          KEELFLEET_REQUIRE_SANDBOX: '1' # fail, rather than skip, when the sandbox doesn't start
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every commit is scanned, not just the last one
+          persist-credentials: false
+      # Built from its Go module at a fixed version; Go checks it against its public checksum database.
+      - run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --redact --verbose --no-banner --log-opts="-m --all" . # -m: what merge commits changed, too
+
+  dependencies:
+    name: Dependencies and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - run: node scripts/deps-check.js # before anything is installed
+      - run: npm audit --audit-level=moderate # a known hole of this level or worse stops a release
+      - run: npm ci --ignore-scripts && npm audit signatures
+      - run: bash scripts/package-check.sh
+
+  # GitHub offers CodeQL for public repositories (or with a paid add-on), so until then this is skipped.
+  codeql:
+    name: CodeQL
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # only to store its findings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript, actions
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+  ci:
+    name: CI
+    if: always()
+    needs: [test, sandbox, secrets, dependencies, codeql]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$TESTS" = success && test "$SANDBOX" = success && test "$SECRETS" = success && test "$DEPENDENCIES" = success && { test "$CODEQL" = success || { test "$PRIVATE" = true && test "$CODEQL" = skipped; }; }
+        env:
+          TESTS: ${{ needs.test.result }}
+          SANDBOX: ${{ needs.sandbox.result }}
+          SECRETS: ${{ needs.secrets.result }}
+          DEPENDENCIES: ${{ needs.dependencies.result }}
+          CODEQL: ${{ needs.codeql.result }}
+          PRIVATE: ${{ github.event.repository.private }}

@@ -1,0 +1,22 @@
+{"dir": "in", "msg": {"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "keelfleet", "title": "Keelfleet", "version": "0.3.0"}}}}
+{"dir": "out", "msg": {"id": 1, "result": {"userAgent": "codex/0.177.4"}}}
+{"dir": "in", "msg": {"method": "initialized"}}
+{"dir": "in", "msg": {"id": 2, "method": "thread/resume", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "cwd": "/work/proj", "approvalPolicy": "untrusted", "sandbox": "read-only"}}}
+{"dir": "out", "msg": {"method": "thread/status/changed", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "status": {"type": "idle"}}}}
+{"dir": "out", "msg": {"id": 2, "result": {"thread": {"id": "00000000-0000-4000-8000-000000000001"}}}}
+{"dir": "in", "msg": {"id": 3, "method": "turn/start", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "input": [{"type": "text", "text": "In one short sentence: what file did you create earlier?"}]}}}
+{"dir": "out", "msg": {"id": 3, "result": {"turn": {"id": "00000000-0000-4000-8000-000000000002", "status": "inProgress"}}}}
+{"dir": "out", "msg": {"method": "thread/status/changed", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "status": {"type": "active", "activeFlags": []}}}}
+{"dir": "out", "msg": {"method": "turn/started", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turn": {"id": "00000000-0000-4000-8000-000000000002", "status": "inProgress", "error": null}}}}
+{"dir": "out", "msg": {"method": "item/started", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "item": {"type": "userMessage", "id": "00000000-0000-4000-8000-000000000003"}}}}
+{"dir": "out", "msg": {"method": "item/completed", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "item": {"type": "userMessage", "id": "00000000-0000-4000-8000-000000000003"}}}}
+{"dir": "out", "msg": {"method": "item/started", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "item": {"type": "agentMessage", "id": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "text": ""}}}}
+{"dir": "out", "msg": {"method": "item/agentMessage/delta", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "itemId": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "delta": "I"}}}
+{"dir": "out", "msg": {"method": "item/agentMessage/delta", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "itemId": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "delta": " created"}}}
+{"dir": "out", "msg": {"method": "item/agentMessage/delta", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "itemId": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "delta": " `"}}}
+{"dir": "out", "msg": {"method": "item/agentMessage/delta", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "itemId": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "delta": "hello"}}}
+{"dir": "out", "msg": {"method": "item/agentMessage/delta", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "itemId": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "delta": ".txt"}}}
+{"dir": "out", "msg": {"method": "item/agentMessage/delta", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "itemId": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "delta": "`."}}}
+{"dir": "out", "msg": {"method": "item/completed", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turnId": "00000000-0000-4000-8000-000000000002", "item": {"type": "agentMessage", "id": "msg_00167cd20e4ed96d016b25681ad31887d1ab4400de664efdaf", "text": "I created `hello.txt`."}}}}
+{"dir": "out", "msg": {"method": "thread/status/changed", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "status": {"type": "idle"}}}}
+{"dir": "out", "msg": {"method": "turn/completed", "params": {"threadId": "00000000-0000-4000-8000-000000000001", "turn": {"id": "00000000-0000-4000-8000-000000000002", "status": "completed", "error": null}}}}

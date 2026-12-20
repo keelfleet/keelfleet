@@ -1,0 +1,67 @@
+{
+  "name": "keelfleet-agents",
+  "version": "0.3.0",
+  "description": "Mission control for a team of AI coding agents: run Claude Code, Codex, Gemini CLI and OpenCode side by side with roles, a task board, risk-based review and memory that survives restarts.",
+  "keywords": [
+    "ai",
+    "agents",
+    "coding-agents",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "opencode",
+    "multi-agent",
+    "orchestration",
+    "developer-tools",
+    "dashboard"
+  ],
+  "homepage": "https://github.com/keelfleet/keelfleet#readme",
+  "bugs": {
+    "url": "https://github.com/keelfleet/keelfleet/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/keelfleet/keelfleet.git"
+  },
+  "license": "MIT",
+  "author": "Anirudh Reddy Lingampally",
+  "main": "server.js",
+  "bin": {
+    "keelfleet": "server.js",
+    "crew": "bin/crew"
+  },
+  "files": [
+    "server.js",
+    "bin/",
+    "lib/",
+    "public/",
+    "skills/",
+    "README.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "test": "npm run test:unit && npm run test:browser",
+    "test:unit": "node --require ./test/tidy.js --test test/outside-rules.test.js test/outside-flow.test.js test/keelfleet.test.js test/keelfleet-projects.test.js test/v3-rules.test.js test/v3-flow.test.js test/v4-rules.test.js test/v4-flow.test.js test/v5-rules.test.js test/v5-flow.test.js test/v6-rules.test.js test/v6-flow.test.js test/skills.test.js test/skills-flow.test.js test/slices.test.js test/parallel.test.js test/agentedit.test.js test/housekeeping.test.js test/taskfilter.test.js test/remotes.test.js test/trash.test.js test/notify.test.js test/trashlist.test.js test/contracts.test.js test/lookup.test.js test/screen.test.js test/limits.test.js test/startup.test.js test/drafts.test.js test/perf.test.js test/secrets.test.js test/allowlist.test.js test/persist.test.js test/review.test.js test/textmerge.test.js test/deletion.test.js test/status.test.js test/risk.test.js test/heartbeat.test.js test/cards.test.js test/captain.test.js test/tree.test.js test/onboarding.test.js test/models.test.js test/attention.test.js test/ui.test.js test/teammates.test.js test/projects.test.js test/merging.test.js test/safety.test.js test/watcher.test.js test/chat-adapters.test.js test/chatlog.test.js test/chatmd.test.js test/chat.test.js test/rank.test.js test/crew.test.js test/crewview.test.js test/brand.test.js test/editagent.test.js test/teamflow-rules.test.js test/teamflow.test.js test/switch-engine.test.js test/chat-acp.test.js test/chat-engines.test.js test/guardrails.test.js test/names.test.js test/usage.test.js test/tokens.test.js test/tokens-e2e.test.js test/review-rules.test.js test/sandbox-rules.test.js test/sandbox-flow.test.js test/review-flow.test.js test/review-second-rules.test.js test/review-second-flow.test.js test/review-final.test.js",
+    "test:sandbox": "node --require ./test/tidy.js --test test/sandbox-rules.test.js test/sandbox-flow.test.js",
+    "test:browser": "node --require ./test/tidy.js --test test/browser.test.js test/review-front.test.js",
+    "lint": "for f in server.js bin/* lib/*.js public/*.js test/*.js; do node --check \"$f\" || exit 1; done; for f in scripts/*.sh; do bash -n \"$f\" || exit 1; done",
+    "install-check": "bash scripts/install-check.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@homebridge/node-pty-prebuilt-multiarch": "^0.15.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/headless": "^6.0.0",
+    "@xterm/xterm": "^6.0.0",
+    "express": "^5.3.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2"
+  }
+}

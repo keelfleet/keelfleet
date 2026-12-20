@@ -1,0 +1,7 @@
+# Secret scan settings (CI): gitleaks' own rules, minus the made-up values the tests use.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up credentials in test/switch-engine.test.js, which checks that notes blank them"
+regexes = ['''AKIAABCDEFGHIJKLMNOP''', '''sk-ant-abc123def456ghi789''']

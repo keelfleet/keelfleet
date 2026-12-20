@@ -1,0 +1,31 @@
+/* Design tokens: the keelfleet.dev look. Warm paper surfaces and navy ink in light, deep navy in dark; one teal
+   accent for actions and selection; status colours (good, warn, wait, bad, violet) only for small signals.
+   Text meets WCAG AA (4.5:1) on every surface, white text on the accent included, and control edges 3:1,
+   in both themes (checked by test/brand.test.js). */
+:root {
+  color-scheme: dark;
+  --bg:#0a1622; --panel:#0f1f2f; --panel2:#142739; --panel3:#1b3247;
+  --line:#21374b; --edge:#5f7b93; --text:#e9eff3; --muted:#9fb1c0;
+  --accent:#0e7c86; --accent-hover:#0a6670; --on-accent:#ffffff; --accent-text:#6fd0d6; --accent-soft:#0e7c8638; --focus:#6fd0d6;
+  --ink:#0b1b2b; --logo-sail:#7cd0d6;
+  --good:#4cc38a; --warn:#e2a336; --bad:#f47272; --violet:#a48bfa;
+  --wait:#f0913f; --wait-text:#f7b276; --wait-soft:#f0913f24; --bad-soft:#f0646424; --idle:#7d8a98;
+  --shadow:0 16px 48px #0009, 0 0 0 1px #ffffff0d;
+  --shadow-soft:0 1px 2px #00000033, 0 8px 24px -12px #00000080;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --meta:.8125rem; --compact:.875rem; --body:.9375rem; --section:1rem; --title:1.5rem;
+  --leading:1.5; --tight:1.25; --regular:400; --strong:600;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s7:28px; --s8:32px;
+  --r-control:8px; --r-button:999px; --radius:12px; --r-dialog:16px; --pill:999px;
+  --fast:120ms; --enter:180ms; --pulse:1400ms; --ease:cubic-bezier(.2,0,0,1);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg:#fbfaf6; --panel:#ffffff; --panel2:#f5f3ec; --panel3:#ece8dd;
+  --line:#e4e0d5; --edge:#8c8778; --text:#0b1b2b; --muted:#56616d;
+  --accent:#0e7c86; --accent-hover:#0a6670; --on-accent:#ffffff; --accent-text:#0b6f78; --accent-soft:#ddf1f0; --focus:#0e7c86;
+  --good:#1f8a5b; --warn:#a2650a; --bad:#c93a3a; --violet:#6b4fc7;
+  --wait:#ea7a1c; --wait-text:#a84a0c; --wait-soft:#ea7a1c1f; --bad-soft:#dc26261a; --idle:#a1a6b3;
+  --shadow:0 16px 48px #0b1b2b24, 0 0 0 1px #0b1b2b0f;
+  --shadow-soft:0 1px 2px #0b1b2b0f, 0 8px 24px -14px #0b1b2b33;
+}

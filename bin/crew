@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+// `crew`: the command agents use (from their own terminal) to talk to Keelfleet.
+// Keelfleet puts this on the agent's PATH and sets KEELFLEET_URL + KEELFLEET_AGENT_TOKEN.
+
+const os = require('os');
+const path = require('path');
+const { findIdentity, isOwn } = require(path.join(__dirname, '..', 'lib', 'secrets.js'));
+// Identity comes from the agent's own worktree first, then the environment. Keelfleet keeps it in its
+// private data folder (identities/<hash of the worktree path>.json), never in the worktree, so agents
+// can't read each other's tokens from the project. Some CLIs (Codex) can reuse a saved shell environment
+// from another agent's session, so the env alone is not a reliable identity: the worktree is.
+const DATA_DIR = process.env.KEELFLEET_DATA || path.join(os.homedir(), '.keelfleet');
+const ident = findIdentity(DATA_DIR, process.cwd());
+const url = (ident && ident.url) || process.env.KEELFLEET_URL;
+const token = (ident && ident.token) || process.env.KEELFLEET_AGENT_TOKEN;
+const [cmd, ...rest] = process.argv.slice(2);
+if (cmd && cmd !== 'help' && !isOwn(ident)) { console.error(`crew: this is ${ident.agent}'s folder. Run crew from your own folder.`); process.exit(2); } // W3: never speak for a teammate
+
+const usage = `crew: talk to Keelfleet from an agent terminal
+
+  crew done [--task <id>] "<summary>"        mark your current task finished (goes to review)
+                                             top-level task: add --tests "<results>" --run "<how to run>" --open "<what is left>"
+  crew ask "<question>"                      ask the human; the answer is typed back to you
+  crew learn "<lesson>" [--scope role|project] propose a reusable lesson (human approves)
+  crew skill suggest "<name, link or draft folder>" --why "<reason>"   propose a skill; the human decides (crew skill list: yours)
+  crew note "<text>"                         append to your notes file
+  crew remember "<fact>"                     add a durable fact to the shared project memory
+  crew comment <taskId> "<findings>"         add findings to a task; start with "PASS <commit>:" or FAIL: (a FAIL blocks approval)
+  crew comments <taskId>                     read a task's summary and findings
+  crew team                                  list teammates, roles, levels and tasks
+  crew tasks                                 list tasks in this project
+  crew task add "<title>" --to <Agent> [--detail "<text>"] [--effort <level>]   assign work (managers and leads)
+                                             a slice built next to others: add --files "<folders and files it owns>"
+  crew integrate                             merge the finished slices into your branch, before review (manager)
+  crew think "<why>"                         this step needs planning: go on with it on your strong model (manager)
+  crew grow ["<name>"] --why "<reason>"      propose one more builder; the human decides (manager)
+  crew effort <taskId> <level>               how hard its agent thinks: low, medium, high, xhigh, max (managers and leads)
+  crew propose "<roles>" --plan "<steps>" [--size small|medium|large]   the team and plan for a goal; the human decides (manager)
+  crew approve <taskId> <commit>             approve a teammate's task at the commit the request names (managers and leads)
+  crew reject <taskId> "<reason>"            send a task back with a reason (managers and leads)
+  crew reopen <taskId> "<reason>"            put a Done task back to work (managers and leads)
+  crew merge <taskId> ["<note>"]             ask the human to merge an approved task (manager)
+  crew request <requestId> [part]            read a permission request's whole command (long ones come in parts)
+  crew allow <requestId> <option>            answer a low-risk permission request (manager, or its lead)
+  crew deny <requestId>                      refuse a permission request (manager, or its lead)
+  crew escalate <requestId> ["<why>"]        send a permission request to the human (manager, or its lead)
+  crew cmd "<@Name ...>"                     Captain commands: @Name <task id | new task title>, @Name unassign|standby,
+                                             @Name pause|hold, @Name unpause|resume (also unblocks), cancel <task id> (manager)
+  crew demo "<command>" [--path /page] [--examples "<requests>"]   run the app from the main branch for the human; it must
+                                             listen on $PORT. Not a server: crew demo --text "<output>" (manager)
+  crew start <Agent>                         start a stopped teammate; it joins the start queue (manager)
+  crew stop <Agent> ["<reason>"]             stop a teammate; its open task stays in progress (manager)
+  crew restart <Agent> ["<reason>"]          stop, then start a teammate again (manager)
+
+  crew help <topic>                          more on: plan, design, captain, requests, review, skills, output`;
+
+if (cmd === 'help' && rest[0]) { // details a role brief leaves out, read only when needed
+  const { topicText, TOPICS } = require(path.join(__dirname, '..', 'lib', 'help.js')); const t = topicText(rest[0]);
+  console.log(t || `No help topic "${rest[0]}". Topics: ${Object.keys(TOPICS).join(', ')}`); process.exit(t ? 0 : 2);
+}
+if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(usage); process.exit(0); }
+if (!url || !token) { console.error('crew: not running inside a Keelfleet agent (KEELFLEET_URL / KEELFLEET_AGENT_TOKEN missing)'); process.exit(2); }
+
+function parse(args) {
+  const out = { _: [] };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--')) { out[a.slice(2)] = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : true; }
+    else out._.push(a);
+  }
+  return out;
+}
+
+(async () => {
+  let body;
+  const a = parse(rest);
+  if (cmd === 'task') {
+    if (a._[0] !== 'add') { console.error('usage: crew task add "<title>" --to <Agent> [--detail "<text>"]'); process.exit(2); }
+    body = { cmd: 'task.add', title: a._.slice(1).join(' '), to: a.to, detail: a.detail, effort: a.effort, files: a.files, size: a.size };
+  } else if (cmd === 'done') {
+    const s = (v) => (typeof v === 'string' ? v : undefined);
+    body = { cmd, text: a._.join(' '), taskId: s(a.task), tests: s(a.tests), run: s(a.run), open: s(a.open) };
+  } else if (cmd === 'demo') {
+    const s = (v) => (typeof v === 'string' ? v : undefined);
+    body = { cmd, text: a._.join(' '), demoText: s(a.text), path: s(a.path), examples: s(a.examples), notes: s(a.notes) };
+  } else if (cmd === 'propose') {
+    body = { cmd, text: a._.join(' '), plan: a.plan, size: a.size };
+  } else if (cmd === 'skill') {
+    body = { cmd, sub: a._[0], text: a._.slice(1).join(' '), why: a.why };
+  } else if (cmd === 'grow') {
+    body = { cmd, text: a._.join(' '), role: a.role, why: a.why };
+  } else if (cmd === 'effort') {
+    body = { cmd, taskId: a._[0], text: a._[1] };
+  } else if (cmd === 'reject' || cmd === 'reopen') {
+    body = { cmd, taskId: a._[0], text: a._.slice(1).join(' ') };
+  } else if (cmd === 'approve' || cmd === 'comments') {
+    body = { cmd, taskId: a._[0], commit: a._[1] };
+  } else if (cmd === 'comment' || cmd === 'merge') {
+    body = { cmd, taskId: a._[0], text: a._.slice(1).join(' ') };
+  } else if (cmd === 'request') {
+    body = { cmd, requestId: a._[0], option: a._[1] };
+  } else if (cmd === 'allow') {
+    body = { cmd, requestId: a._[0], option: a._[1] };
+  } else if (cmd === 'start' || cmd === 'stop' || cmd === 'restart') {
+    body = { cmd, to: a._[0], text: a._.slice(1).join(' ') };
+  } else if (cmd === 'deny' || cmd === 'escalate') {
+    body = { cmd, requestId: a._[0], text: a._.slice(1).join(' ') };
+  } else {
+    body = { cmd, text: a._.join(' '), scope: a.scope };
+  }
+  try {
+    const r = await fetch(`${url}/api/crew`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-keelfleet-agent-token': token }, body: JSON.stringify({ ...body, agentName: ident?.agent || process.env.KEELFLEET_AGENT }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error(`crew: ${data.error || r.status}`); process.exit(1); }
+    console.log(data.message || 'ok');
+  } catch (e) {
+    console.error(`crew: cannot reach Keelfleet at ${url} (${e.message})`); process.exit(1);
+  }
+})();

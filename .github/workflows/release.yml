@@ -1,0 +1,84 @@
+# Pushing a version tag (v1.2.3) runs every check, then publishes a GitHub Release with notes.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      security-events: write # CodeQL's findings
+  install-check:
+    uses: ./.github/workflows/install-check.yml
+  # The package is installed and started here, where nothing can be published or signed: installing runs other people's code.
+  package:
+    name: Try the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - id: pack
+        run: |
+          node scripts/deps-check.js
+          npm pack --silent --ignore-scripts
+          echo "sha256=$(sha256sum keelfleet-agents-*.tgz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - run: bash scripts/package-check.sh keelfleet-agents-*.tgz
+  release:
+    name: Publish the release
+    needs: [ci, install-check, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # only this job: it creates the release
+      id-token: write # and signs where the package came from
+      attestations: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag matches package.json and is on main
+        run: |
+          test "$TAG" = "v$(node -p "require('./package.json').version")"
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      # The package, and the list of what its lockfile names (SBOM), go with the release. No package is installed in this job. It packs
+      # again, and goes on only when that is, byte for byte, the package that was tried.
+      - name: Pack
+        env:
+          TRIED: ${{ needs.package.outputs.sha256 }}
+        run: |
+          npm pack --silent --ignore-scripts
+          test "$(sha256sum keelfleet-agents-*.tgz | cut -d' ' -f1)" = "$TRIED"
+          npm sbom --sbom-format=cyclonedx --omit=dev --package-lock-only > "keelfleet-$TAG.sbom.json"
+          test "$(node -p "require('./keelfleet-$TAG.sbom.json').components.length > 0")" = true
+      - name: Sign where it was built (public repositories)
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            keelfleet-agents-*.tgz
+            keelfleet-*.sbom.json
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$TAG" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$TAG" --verify-tag --title "Keelfleet $TAG" --generate-notes $pre keelfleet-agents-*.tgz keelfleet-*.sbom.json

@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+// Prints the shell text that clears your secrets from the environment, just before an agent's CLI starts (lib/agentenv.js).
+// argv: the kind of shell (sh or fish), then the names this project lets through.
+const path = require('path');
+const { cleanText } = require(path.join(__dirname, '..', 'lib', 'agentenv.js'));
+const [kind, ...allow] = process.argv.slice(2);
+process.stdout.write(cleanText(process.env, allow, kind === 'fish'));

@@ -1,0 +1,11 @@
+node_modules
+.keelfleet/
+*.log
+.DS_Store
+
+# Agent review notes (architect, critic and other reviews): kept locally, not published
+
+# Claude Code config: kept local, not published
+.claude/
+CLAUDE.md
+CLAUDE.local.md

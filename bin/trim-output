@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// Claude Code runs this after a shell command succeeds (a PostToolUse hook Keelfleet passes with --settings, for its
+// own agents only). It reads the result on stdin and answers with a shorter one (lib/trim.js), or with nothing to
+// leave it as it is. Anything unexpected leaves the output alone: a hook must never lose what a command printed.
+const fs = require('fs');
+const path = require('path');
+const { mask } = require(path.join(__dirname, '..', 'lib', 'mask.js'));
+const { trim, note, lines } = require(path.join(__dirname, '..', 'lib', 'trim.js'));
+
+const KEEP = 10; // full outputs kept per agent
+function saveFull(text) {
+  const root = process.env.KEELFLEET_SCRATCH; if (!root) return null;
+  const dir = path.join(root, 'output'); fs.mkdirSync(dir, { recursive: true });
+  const old = fs.readdirSync(dir).filter((f) => /^\d+-\d+\.txt$/.test(f)).sort();
+  for (const f of old.slice(0, Math.max(0, old.length - KEEP + 1))) fs.rmSync(path.join(dir, f), { force: true });
+  const file = path.join(dir, `${Date.now()}-${process.pid}.txt`); fs.writeFileSync(file, mask(text)); return file;
+}
+let raw = ''; process.stdin.on('data', (d) => { raw += d; }).on('end', () => {
+  try {
+    const m = JSON.parse(raw); const r = m.tool_response;
+    if (m.tool_name !== 'Bash' || !r || typeof r !== 'object' || typeof r.stdout !== 'string' || r.isImage) return;
+    const command = m.tool_input && m.tool_input.command; const err = String(r.stderr || '');
+    const a = trim(command, r.stdout); const b = trim(command, err); if (!a.cut && !b.cut) return;
+    const file = saveFull(err ? `${r.stdout}\n--- stderr ---\n${err}` : r.stdout);
+    const says = note(a.cut ? a : b, lines(r.stdout).length + (err ? lines(err).length : 0), file);
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: { ...r, stdout: `${a.text}\n${says}`, stderr: b.text } } }));
+  } catch { /* leave it as it is */ }
+});

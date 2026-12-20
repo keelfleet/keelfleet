@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keelfleet</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <button class="ghost small-btn" id="btn-projects" aria-controls="sidebar" aria-expanded="false" title="Show projects">☰ Projects</button>
+  <div class="brand"><img class="logo" src="/logo.svg" alt="" width="24" height="24"><span>Keelfleet</span></div>
+  <div class="proj-pick" id="proj-pick" hidden>
+    <button type="button" id="project-switch" class="proj-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="proj-menu"><span class="proj-label">Project</span><span class="proj-name" id="proj-name"></span><svg class="chev" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="menu" id="proj-menu" role="menu" aria-label="Projects" hidden></div>
+  </div>
+  <button class="ghost small-btn icon-btn" id="btn-proj-settings" data-tip="Project settings: rename, review rules, remove" aria-label="Project settings" hidden>⚙</button>
+  <button type="button" class="ghost small-btn usage-btn" id="btn-usage" data-tip="Tokens and estimated cost of this project" hidden></button>
+  <button type="button" class="ghost small-btn usage-btn" id="btn-skills" data-tip="What your teammates know how to do" hidden></button>
+  <div class="spacer"></div>
+  <div class="seg view-seg" role="radiogroup" aria-label="View">
+    <button data-view="simple" role="radio" data-tip="Your team in plain words">Simple</button>
+    <button data-view="dev" role="radio" data-tip="IDE: terminals, diffs, merges">Developer</button>
+  </div>
+  <button type="button" class="ghost small-btn icon-btn bell" id="btn-bell" aria-label="Needs you: nothing right now" data-tip="What needs you">
+    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2H4.5l1.5-2zM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span class="badge hot" id="bell-count" hidden></span>
+  </button>
+  <div class="more">
+    <button type="button" class="ghost small-btn icon-btn" id="btn-more" aria-haspopup="menu" aria-expanded="false" aria-controls="more-menu" aria-label="More: theme, notifications, help, commands" data-tip="Theme, help and commands">⋯</button>
+    <div class="menu right" id="more-menu" role="menu" aria-label="More" hidden>
+      <button type="button" role="menuitem" id="theme-toggle" aria-label="Switch to light theme">
+        <svg class="i-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span class="mi-label">Light theme</span>
+      </button>
+      <button type="button" role="menuitemcheckbox" id="btn-notify" aria-checked="false"><span class="mi-ico" aria-hidden="true">🔔</span><span class="mi-label">Desktop notifications</span></button>
+      <button type="button" role="menuitem" id="btn-help"><span class="mi-ico" aria-hidden="true">?</span><span class="mi-label">Welcome and guided tour</span></button>
+      <button type="button" role="menuitem" id="btn-palette"><span class="mi-ico" aria-hidden="true">⌘</span><span class="mi-label">Command palette</span><kbd>Ctrl/⌘+Shift+P</kbd></button>
+    </div>
+  </div>
+  <span id="conn" class="pill" role="status">connecting…</span>
+</header>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" class="ghost" id="toast-undo">Undo</button><button type="button" class="icon" id="toast-close" aria-label="Dismiss">✕</button></div>
+<div id="missing-bar" class="missing-bar" role="alert" hidden><span id="missing-text"></span><button type="button" id="missing-fix">Relocate…</button></div>
+
+<div class="workspace" id="workspace">
+<nav class="sidebar" id="sidebar" aria-label="Projects">
+  <div class="ex-head side-head"><span id="tree-label" title="Each project's tasks, agents, docs and discussions. Drag items into folders to organize them.">PROJECTS</span><button class="ghost small-btn" id="btn-add-project" title="Add a project folder">+ Project</button></div>
+  <div class="side-scroll" id="side-scroll"><ul id="tree" class="ptree" role="tree" aria-labelledby="tree-label"></ul></div>
+  <button type="button" class="ghost side-foot" id="btn-trash" hidden></button>
+  <div class="side-dev" id="side-dev" hidden>
+    <div class="ex-head"><span id="side-proj-name" class="side-proj">PROJECT</span><button class="ghost small-btn" id="d-add-agent" title="New agent">+ New agent</button></div>
+    <ul class="tree" id="d-sections">
+      <li data-open="tasks" tabindex="0"><span aria-hidden="true">☰</span> Tasks</li>
+      <li data-open="inbox" tabindex="0"><span aria-hidden="true">✉</span> <span class="lbl">Needs you</span></li>
+      <li data-open="memory" tabindex="0"><span aria-hidden="true">◎</span> Shared memory</li>
+      <li data-open="lessons" tabindex="0"><span aria-hidden="true">★</span> Lessons and playbooks</li>
+    </ul>
+    <label class="open-in" for="open-in" title="Which tab opens first when you open an agent here. Agents in chat mode can always show their terminal, and the reverse.">Open agents in
+      <select id="open-in"><option value="term">Terminal</option><option value="chat">Chat</option></select>
+    </label>
+  </div>
+</nav>
+<div class="scrim" id="scrim" hidden></div>
+<div class="main-col">
+<div id="empty" class="empty" hidden>
+  <h2 id="empty-title">Add a project to start</h2>
+  <ul id="empty-projects" class="empty-projects" aria-label="Your projects" hidden></ul>
+  <p>Point Keelfleet at a folder, ideally a git repo. Each agent gets its own role, its own branch and working copy, and its context is saved to <code>.keelfleet/</code> in that folder, so nothing is lost when you close Keelfleet.</p>
+  <div class="row center"><button id="btn-sample-2">Try the sample project</button><button id="btn-add-project-2" class="ghost">New project</button></div>
+</div>
+
+<!-- ===================== SIMPLE VIEW ===================== -->
+<main id="simple" class="simple" hidden>
+  <div class="s-top">
+    <div class="s-top-text">
+      <div class="s-title-row"><h2 id="s-title"></h2><span class="state-chip" id="s-state" hidden></span></div>
+      <div id="s-pulse"></div>
+    </div>
+    <button type="button" class="ghost" id="s-demo" data-tip="See the app running, from the main branch">Demo</button>
+  </div>
+  <div id="s-banner" class="s-banner"></div>
+  <section class="s-needs" id="s-needs-wrap" aria-labelledby="s-needs-h">
+    <h3 id="s-needs-h">Needs you <span class="badge" id="s-needs-count" hidden></span></h3>
+    <div id="s-needs" class="needs"></div>
+  </section>
+  <section class="s-team-wrap" aria-labelledby="s-team-h">
+    <div class="s-head">
+      <h3 id="s-team-h">Your team</h3>
+      <div class="row" id="s-cards-actions">
+        <button id="s-pause-all" class="ghost" data-tip="Stop every teammate and keep them stopped" hidden>Pause all</button>
+        <button id="s-add-agent" data-tip="Add an AI teammate with a role and engine">+ Add a teammate</button>
+      </div>
+      <div class="seg layout-seg" role="group" aria-label="Show the team as">
+        <button type="button" data-layout="crew" aria-pressed="true" data-tip="Rows by rank, with lines only where someone is waiting or blocked">Crew</button>
+        <button type="button" data-layout="cards" aria-pressed="false" data-tip="One card per teammate, with its progress">Cards</button>
+      </div>
+    </div>
+    <div id="s-crew" class="crew">
+      <div class="crew-main" id="s-crew-main"></div>
+      <aside class="crew-side" aria-label="The Captain's controls">
+        <section class="cs-box" aria-labelledby="cs-msg-h">
+          <h4 id="cs-msg-h">Message the Captain</h4>
+          <form id="cs-msg" class="cs-msg">
+            <textarea id="cs-text" rows="3" placeholder="Tell the Captain what you want done" aria-labelledby="cs-msg-h"></textarea>
+            <button id="cs-send">Send</button>
+          </form>
+          <div class="cs-none" id="cs-none" hidden>
+            <p class="muted small">No Captain yet: nobody plans the work or directs the team.</p>
+            <button type="button" id="cs-add-captain">Add a Captain</button>
+            <button type="button" class="ghost" id="cs-promote" hidden>Promote a teammate instead</button>
+          </div>
+          <div class="cs-actions">
+            <button type="button" class="ghost" id="cs-pause" data-tip="Stop every teammate and keep them stopped">Pause all</button>
+            <button type="button" class="ghost" id="cs-resume" data-tip="Let every paused teammate work again">Resume all</button>
+            <button type="button" class="ghost" id="cs-add" data-tip="Add an AI teammate with a role and engine">+ Teammate</button>
+          </div>
+        </section>
+        <section class="cs-box" aria-labelledby="cs-q-h">
+          <h4 id="cs-q-h">Captain's queue <span class="badge" id="cs-qn" hidden></span></h4>
+          <ul id="cs-queue" class="cs-queue"></ul>
+        </section>
+        <section class="cs-box cs-help" aria-labelledby="cs-help-h">
+          <h4 id="cs-help-h">How to read it</h4>
+          <ul>
+            <li><span class="key-line wait" aria-hidden="true"></span>Orange: waiting on the card it points at</li>
+            <li><span class="key-line bad" aria-hidden="true"></span>Red: blocked by the card it points at</li>
+            <li>No line means nobody is stuck. Hover a card to light up its lines; click it to open its chat.</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+    <div id="s-team" class="team" hidden></div>
+    <div id="s-shared" class="s-shared" hidden><h4>Shared teammates in other projects</h4><div id="s-shared-list"></div></div>
+    <details class="quiet-settings" id="s-settings"><summary>Team settings</summary><div id="s-settings-body"></div></details>
+  </section>
+  <section class="s-board-wrap">
+    <div class="s-head">
+      <h3>Tasks</h3>
+      <button id="s-new-card" aria-label="New task card" data-tip="Add a task card to the board">+ New task</button>
+    </div>
+    <p class="hint">Drag cards between columns, or onto a teammate to assign them.</p>
+    <div class="board-tools" role="search" aria-label="Search and filter tasks">
+      <input type="search" id="s-tf-q" placeholder="Search tasks, finished ones too" aria-label="Search tasks">
+      <select id="s-tf-who" aria-label="Assigned to"></select>
+      <select id="s-tf-priority" aria-label="Priority"></select>
+      <select id="s-tf-status" aria-label="Status"></select>
+      <button type="button" class="ghost" id="s-tf-clear" hidden>Clear</button>
+      <span class="muted small" id="s-tf-count" aria-live="polite"></span>
+    </div>
+    <div class="empty-card slim" id="s-board-empty" hidden><div class="empty-icon" aria-hidden="true">☰</div><div><b>No tasks yet</b><p class="muted">Add one with <b>+ New task</b>, or describe it in plain words under "Give the team a task" and the Captain will pick who does it.</p></div></div>
+    <div id="s-board" class="board-cols"></div>
+  </section>
+  <section class="s-task">
+    <h3>Give the team a task</h3>
+    <form id="s-task-form" class="row">
+      <input id="s-task-title" aria-label="What you want done" placeholder="Describe what you want done, in plain words" required>
+      <select id="s-task-agent" aria-label="Who does it"></select>
+      <button data-tip="Send it to that teammate, or to the Captain to decide">Send</button>
+    </form>
+  </section>
+  <section>
+    <h3>What's been happening</h3>
+    <ul id="s-feed" class="feed"></ul>
+  </section>
+</main>
+<aside id="crew-drawer" class="crew-drawer" role="dialog" aria-modal="false" aria-labelledby="cd-name" hidden>
+  <div class="cd-head">
+    <span class="cc-avatar" id="cd-avatar" aria-hidden="true"></span>
+    <div class="cd-title"><h3 id="cd-name"></h3><div class="muted small" id="cd-sub"></div></div>
+    <button type="button" class="icon" id="cd-close" aria-label="Close">✕</button>
+  </div>
+  <div class="cd-actions" id="cd-actions" role="group" aria-label="Agent actions"></div>
+  <div class="cd-status" id="cd-status"></div>
+  <div class="subtabs cd-tabs" id="cd-tabs" role="tablist" aria-label="Agent">
+    <button type="button" role="tab" data-cd="chat">Chat</button>
+    <button type="button" role="tab" data-cd="term">Terminal</button>
+    <button type="button" role="tab" data-cd="changes">Changes</button>
+    <button type="button" role="tab" data-cd="notes">Notes</button>
+  </div>
+  <div class="cd-body" id="cd-chat" role="tabpanel"></div>
+  <div class="cd-body" id="cd-term" role="tabpanel" hidden></div>
+  <div class="cd-body scroll" id="cd-changes" role="tabpanel" hidden></div>
+  <div class="cd-body scroll" id="cd-notes" role="tabpanel" hidden><pre class="doc" id="cd-notes-text"></pre></div>
+</aside>
+
+<!-- ===================== DEVELOPER VIEW ===================== -->
+<div id="dev" class="dev" hidden>
+  <section class="editor">
+    <div class="tabstrip" id="tabstrip"></div>
+    <div class="editor-body" id="editor-body">
+      <div class="welcome" id="welcome">
+        <h2>Developer view</h2>
+        <p class="muted">Open an agent from the project tree, or press <kbd>Ctrl/⌘</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> for commands.</p>
+      </div>
+      <!-- agent pane -->
+      <div class="pane" id="pane-agent" hidden>
+        <div class="pane-bar">
+          <div class="subtabs" id="agent-subtabs">
+            <button data-sub="chat">Chat</button>
+            <button data-sub="term" class="active">Terminal</button>
+            <button data-sub="changes">Changes <span class="badge" id="changes-count"></span></button>
+            <button data-sub="notes">Notes</button>
+            <button data-sub="role">Role</button>
+          </div>
+          <div class="pane-actions" id="agent-actions"></div>
+        </div>
+        <div class="sub" id="sub-chat" hidden></div>
+        <div class="sub" id="sub-term"><div id="term-host"><div id="term"></div></div>
+          <form id="send-form" class="row send"><input id="send-text" aria-label="Message this agent" placeholder="Message this agent (typed into its terminal as a prompt)"><button>Send</button></form>
+        </div>
+        <div class="sub scroll" id="sub-changes" hidden></div>
+        <div class="sub scroll" id="sub-notes" hidden><div class="muted mono small" id="notes-path"></div><pre id="notes-text" class="doc"></pre></div>
+        <div class="sub scroll" id="sub-role" hidden></div>
+      </div>
+      <div class="pane scroll" id="pane-tasks" hidden></div>
+      <div class="pane scroll" id="pane-inbox" hidden></div>
+      <div class="pane scroll" id="pane-memory" hidden>
+        <p class="muted">Shared project memory. Every agent reads this when it starts or resumes. Edit it to steer all agents at once.</p>
+        <div class="muted mono small" id="memory-path"></div>
+        <textarea id="memory-text" aria-label="Shared memory" rows="24" spellcheck="false"></textarea>
+        <div class="row"><button id="btn-save-memory">Save</button><span id="memory-status" class="muted"></span></div>
+      </div>
+      <div class="pane scroll" id="pane-lessons" hidden></div>
+      <div class="pane scroll" id="pane-doc" hidden></div>
+    </div>
+  </section>
+  <section class="panel" id="panel">
+    <div class="panel-head"><span>ACTIVITY</span><button class="icon" id="panel-toggle" title="Collapse">▾</button></div>
+    <ul id="d-feed" class="feed mono small"></ul>
+  </section>
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
+</div><!-- /main-col -->
+</div><!-- /workspace -->
+
+
+<!-- ===================== DIALOGS ===================== -->
+<dialog id="dlg-project" aria-labelledby="pj-title">
+  <form method="dialog" id="form-project">
+    <h3 id="pj-title">New project</h3>
+    <div class="choice" role="radiogroup" aria-label="Kind of project">
+      <label class="check"><input type="radio" name="mode" value="new" checked> Start a new blank project</label>
+      <label class="check"><input type="radio" name="mode" value="open"> Open an existing folder</label>
+    </div>
+    <label id="pj-name-label">Name<input name="name" id="pj-name" maxlength="80" placeholder="e.g. Checkout redesign"></label>
+    <label id="pj-path-label"><span id="pj-path-text">Folder path</span><input name="path" id="pj-path" placeholder="~/code/my-repo"></label>
+    <p class="hint" id="pj-hint"></p>
+    <div class="err" id="err-project" role="alert"></div>
+    <div class="row end"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="ok" id="pj-ok">Create project</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-proj-settings" aria-labelledby="ps-title">
+  <form id="form-proj-settings" novalidate>
+    <div class="dlg-head"><h3 id="ps-title">Project settings</h3><button type="button" class="icon" id="ps-close" aria-label="Close">✕</button></div>
+    <div class="ps-name-row"><span class="ps-name-text" id="ps-name-text"></span><button type="button" class="ghost" id="ps-rename">Rename project…</button></div>
+    <div class="muted small mono" id="ps-path"></div>
+    <div class="row small"><button type="button" class="ghost" id="ps-relocate">Relocate…</button><button type="button" class="ghost" id="ps-cleanup">Clean up leftovers…</button><button type="button" class="ghost" id="ps-backups">Backups…</button><button type="button" class="ghost" id="ps-trash">Recently deleted…</button></div>
+    <label>Agents' permission requests go to<select id="ps-route"><option value="captain">the Captain (manager)</option><option value="human">me</option></select></label>
+    <div class="err" id="ps-err" role="alert"></div>
+    <div class="row"><button id="ps-save">Save</button><span class="spacer"></span><button type="button" class="ghost" id="ps-delete">Remove project…</button><button type="button" class="danger" id="ps-destroy">Delete project…</button></div>
+    <p class="hint">Remove takes the project out of Keelfleet; its folder, branches and notes stay on disk. Delete also deletes the project folder from disk, permanently. Either way, shared teammates move to another project.</p>
+  </form>
+</dialog>
+
+<dialog id="dlg-usage" class="wide" aria-labelledby="us-title">
+  <form id="form-usage" novalidate>
+    <div class="dlg-head"><h3 id="us-title">Usage</h3><button type="button" class="icon" id="us-close" aria-label="Close">✕</button></div>
+    <div id="us-body" aria-live="polite"></div>
+    <h4>Budget</h4>
+    <p class="hint" id="us-budget-now"></p>
+    <div class="row us-budget"><label>Limit<input id="us-limit" type="number" min="0" step="any" inputmode="decimal" placeholder="No limit"></label>
+      <label>In<select id="us-unit"><option value="usd">US dollars (estimated)</option><option value="tokens">tokens</option></select></label>
+      <button id="us-save">Save budget</button><button type="button" class="ghost" id="us-off">Turn off</button></div>
+    <p class="hint">At 80% you get a warning. At 100% Keelfleet pauses everyone. A budget counts from when you set it; an agent can finish the turn it is in, so spending can end a little over.</p>
+    <div class="err" id="us-err" role="alert"></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-skills" class="wide" aria-labelledby="sk-title">
+  <div class="dlg-head"><h3 id="sk-title">Skills</h3><button type="button" class="icon" id="sk-close" aria-label="Close">✕</button></div>
+  <div class="seg sk-tabs" role="tablist" aria-label="Skills">
+    <button type="button" role="tab" id="sk-tab-library" data-sk="library" aria-controls="sk-body">Library</button>
+    <button type="button" role="tab" id="sk-tab-review" data-sk="review" aria-controls="sk-body">Review<span id="sk-waiting"></span></button>
+    <button type="button" role="tab" id="sk-tab-editor" data-sk="editor" aria-controls="sk-body">Editor</button>
+  </div>
+  <div class="err" id="sk-err" role="alert"></div>
+  <div id="sk-body" role="tabpanel"></div>
+</dialog>
+
+<dialog id="dlg-proj-delete" aria-labelledby="pd-title" aria-describedby="pd-desc">
+  <form id="form-proj-delete" novalidate>
+    <h3 id="pd-title">Delete project?</h3>
+    <p id="pd-desc">This stops its agents and permanently deletes the folder <code id="pd-path"></code> from disk: every file in it, its git history, the agents' branches and worktrees, notes and memory. This cannot be undone.</p>
+    <label>Type <strong id="pd-name"></strong> to confirm<input id="pd-confirm" autocomplete="off" spellcheck="false"></label>
+    <div class="err" id="pd-err" role="alert"></div>
+    <div class="row end"><button type="button" class="ghost" id="pd-cancel">Cancel</button><button class="danger" id="pd-ok" disabled>Delete project and files</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-agent">
+  <form method="dialog" id="form-agent">
+    <h3>New teammate</h3>
+    <label>Name<input name="name" id="ag-name" placeholder="e.g. Research agent, Backend, QA, Tech lead" required></label>
+    <label>What should it focus on?<input name="purpose" id="ag-purpose" placeholder="e.g. compare our checkout flow with competitors and cite sources"></label>
+    <div class="two">
+      <label>Role<select name="roleKey" id="ag-role"></select></label>
+      <label>Level<select name="level" id="ag-level"></select></label>
+    </div>
+    <div class="hint" id="ag-hint"></div>
+    <div class="two">
+      <label>Model provider<select id="ag-provider" aria-describedby="ag-ai-note"></select></label>
+      <label>AI engine<select name="engine" id="ag-engine"></select></label>
+    </div>
+    <label id="ag-model-wrap">Model <span class="muted">(blank = the engine's default)</span><input name="model" id="ag-model" list="ag-model-list" autocomplete="off" spellcheck="false" placeholder="e.g. sonnet"><datalist id="ag-model-list"></datalist></label>
+    <label id="ag-cmd-wrap" hidden>Command<input name="command" placeholder="e.g. aider --model sonnet"></label>
+    <p class="hint" id="ag-ai-note"></p>
+    <label class="check"><input type="checkbox" name="isolate" checked> Own branch and working copy (recommended)</label>
+    <label class="check" title="A shared teammate, such as a Captain, can be moved between your projects"><input type="checkbox" name="shared" id="ag-shared"> Shared teammate: can move between projects</label>
+    <label>First task (optional)<input name="task" placeholder="What should it work on first?"></label>
+    <div class="err" id="err-agent"></div>
+    <div class="row end"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="ok">Add teammate</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-merge" aria-labelledby="mg-title" aria-describedby="mg-desc mg-dest">
+  <form id="form-merge" novalidate>
+    <h3 id="mg-title" tabindex="-1"></h3>
+    <p class="what" id="mg-desc"></p>
+    <p class="muted small" id="mg-dest"></p>
+    <label id="mg-into-wrap" hidden>Merge into<select id="mg-into" disabled></select></label>
+    <label id="mg-note-wrap">Reason (optional)<textarea id="mg-note" rows="3" placeholder="Tell the agent why, so it can follow up"></textarea></label>
+    <div class="err" id="err-merge" role="alert"></div>
+    <div class="row end"><button type="button" class="ghost" id="mg-cancel">Cancel</button><button type="button" id="mg-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-ai" aria-labelledby="ai-title">
+  <form id="form-ai" novalidate>
+    <div class="dlg-head"><h3 id="ai-title">AI settings</h3><button type="button" class="icon" id="ai-close" aria-label="Close">✕</button></div>
+    <div class="two">
+      <label>Model provider<select id="ai-provider" aria-describedby="ai-note"></select></label>
+      <label>AI engine<select id="ai-engine"></select></label>
+    </div>
+    <label>Model <span class="muted">(blank = the engine's default)</span><input id="ai-model" list="ai-model-list" autocomplete="off" spellcheck="false"><datalist id="ai-model-list"></datalist></label>
+    <p class="hint" id="ai-note"></p>
+    <p class="hint" id="ai-restart"></p>
+    <div class="err" id="ai-err" role="alert"></div>
+    <div class="row end"><button type="button" class="ghost" id="ai-cancel">Cancel</button><button id="ai-save">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-ask" aria-labelledby="ask-title" aria-describedby="ask-hint">
+  <form id="form-ask" novalidate>
+    <h3 id="ask-title"></h3>
+    <label><span id="ask-label"></span><input id="ask-input" autocomplete="off" spellcheck="false"></label>
+    <p class="hint" id="ask-hint"></p>
+    <div class="err" id="ask-err" role="alert"></div>
+    <div class="row end"><button type="button" class="ghost" id="ask-cancel">Cancel</button><button id="ask-ok">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-edit-agent" aria-labelledby="ea-title" aria-describedby="ea-hint">
+  <form id="form-edit-agent" novalidate>
+    <div class="dlg-head"><h3 id="ea-title">Edit agent</h3><button type="button" class="icon" id="ea-close" aria-label="Close">✕</button></div>
+    <label id="ea-who-wrap" hidden>Teammate<select id="ea-who"></select></label>
+    <label>Name<input id="ea-name" maxlength="60" autocomplete="off" spellcheck="false" required></label>
+    <div class="two">
+      <label>Role<select id="ea-role"></select></label>
+      <label>Level<select id="ea-level"></select></label>
+    </div>
+    <label>Engine<select id="ea-engine" aria-describedby="ea-hint"></select></label>
+    <div class="two">
+      <label>Model<input id="ea-model" list="ea-model-list" autocomplete="off" spellcheck="false" aria-describedby="ea-runs"><datalist id="ea-model-list"></datalist></label>
+      <label>Effort<select id="ea-effort" aria-describedby="ea-runs"></select></label>
+    </div>
+    <label id="ea-tools-wrap">Tools<select id="ea-tools"><option value="role">Only what its role needs (cheaper)</option><option value="all">Everything your CLI has (MCP servers, skills, subagents)</option></select></label>
+    <p class="hint" id="ea-runs"></p>
+    <p class="hint" id="ea-hint"></p>
+    <div class="err" id="ea-err" role="alert"></div>
+    <div class="row end"><button type="button" class="ghost" id="ea-cancel">Cancel</button><button id="ea-save">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-cleanup" aria-labelledby="cu-title" aria-describedby="cu-desc">
+  <form id="form-cleanup" novalidate>
+    <div class="dlg-head"><h3 id="cu-title">Clean up leftovers</h3><button type="button" class="icon" id="cu-close" aria-label="Close">✕</button></div>
+    <p class="hint" id="cu-desc">What removed agents left behind: their working copies (worktrees), their branches and their terminal logs. Only what you tick is deleted. Your own branches and current agents' work are never listed.</p>
+    <div id="cu-body" class="cleanup-list"></div>
+    <div class="err" id="cu-err" role="alert"></div>
+    <div class="row end"><button type="button" class="ghost" id="cu-cancel">Cancel</button><button class="danger" id="cu-ok" disabled>Delete selected</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-backups" aria-labelledby="bk-title" aria-describedby="bk-desc">
+  <div class="dlg-head"><h3 id="bk-title">Backups</h3><button type="button" class="icon" id="bk-close" aria-label="Close">✕</button></div>
+  <p class="hint" id="bk-desc">Keelfleet copies its state (projects, teams, tasks and history; never tokens) every 10 minutes while it changes, and keeps the newest 10. Restoring stops every agent and saves the current state as a backup first. Files in your projects are not part of it. Only restore a copy you made yourself: it says which commands your teammates run and what they may do without asking.</p>
+  <div class="row"><button type="button" id="bk-now">Back up now</button><button type="button" class="ghost" id="bk-export">Download a copy</button><button type="button" class="ghost" id="bk-import">Restore from a file…</button><input type="file" id="bk-file" aria-label="Backup file" accept="application/json,.json" hidden></div>
+  <ul id="bk-list" class="filelist"></ul>
+  <div class="err" id="bk-err" role="alert"></div>
+</dialog>
+
+<dialog id="dlg-trash" aria-labelledby="tr-title" aria-describedby="tr-desc">
+  <div class="dlg-head"><h3 id="tr-title">Recently deleted</h3><button type="button" class="icon" id="tr-close" aria-label="Close">✕</button></div>
+  <p class="hint" id="tr-desc">Deleted tasks and removed projects are kept here for 7 days. Restore brings one back as it was (unfinished tasks come back as to do); Delete now removes it for good. A removed project's folder was never touched.</p>
+  <ul id="tr-list" class="trashlist"></ul>
+  <div class="err" id="tr-err" role="alert"></div>
+</dialog>
+
+<dialog id="dlg-palette" class="palette">
+  <input id="palette-input" aria-label="Command or agent" placeholder="Type a command or an agent name…" autocomplete="off">
+  <ul id="palette-list"></ul>
+</dialog>
+
+<dialog id="dlg-agent-simple">
+  <div class="dlg-head"><h3 id="as-title"></h3><button class="icon" id="as-close">✕</button></div>
+  <div id="as-body"></div>
+</dialog>
+
+<script src="/vendor/xterm/lib/xterm.js"></script>
+<script src="/vendor/fit/lib/addon-fit.js"></script>
+<dialog id="dlg-task" aria-labelledby="tk-title">
+  <div class="dlg-head"><h3 id="tk-title">Task</h3><button class="icon" id="tk-close" aria-label="Close">✕</button></div>
+  <form id="tk-form" method="dialog">
+    <label>Title <input id="tk-name" required maxlength="200" placeholder="What needs doing?"></label>
+    <div class="tk-row">
+      <label>Assigned to <select id="tk-agent"></select></label>
+      <label>Status <select id="tk-status"></select></label>
+      <label>Priority <select id="tk-priority"></select></label>
+    </div>
+    <label>Description <textarea id="tk-detail" rows="4" placeholder="Details and definition of done"></textarea></label>
+    <p class="err" id="tk-err" role="alert"></p>
+    <div class="row">
+      <button id="tk-save" value="save">Save</button>
+      <button type="button" class="ghost" id="tk-cancel">Cancel</button>
+      <button type="button" class="ghost" id="tk-reopen" hidden>Reopen…</button>
+      <button type="button" class="danger" id="tk-delete">Delete</button>
+    </div>
+  </form>
+  <div id="tk-comments-wrap">
+    <h4>Comments</h4>
+    <div id="tk-comments" class="tk-comments"></div>
+    <form id="tk-comment-form" class="row">
+      <input id="tk-comment" placeholder="Add a comment" aria-label="Add a comment">
+      <button>Comment</button>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="dlg-view" aria-labelledby="vw-title" aria-describedby="vw-sub">
+  <div class="dlg-head"><h3 id="vw-title"></h3><button class="icon" id="vw-close" aria-label="Close">✕</button></div>
+  <div class="muted small mono" id="vw-sub"></div>
+  <div id="vw-body" class="vw-body"></div>
+</dialog>
+
+<dialog id="dlg-token" aria-labelledby="tok-title" aria-describedby="tok-desc">
+  <form id="form-token">
+    <h3 id="tok-title">Enter your access token</h3>
+    <p class="muted" id="tok-desc">Paste the link Keelfleet printed when it started, or just the token. It is also in the file <code>token</code> in Keelfleet's data folder (<code>~/.keelfleet</code> unless you changed it).</p>
+    <input id="tok-input" autocomplete="off" spellcheck="false" aria-label="Access link or token" required>
+    <div class="err" id="tok-err" role="alert"></div>
+    <div class="row"><button id="tok-ok">Open Keelfleet</button></div>
+  </form>
+</dialog>
+<dialog id="dlg-welcome" class="welcome-dlg" aria-labelledby="wl-title" aria-describedby="wl-text">
+  <div class="dlg-head"><span class="muted small" id="wl-step"></span><button class="icon" id="wl-close" aria-label="Close">✕</button></div>
+  <div class="wl-art" aria-hidden="true"><img src="/logo.svg" alt="" width="56" height="56"></div>
+  <h3 id="wl-title"></h3>
+  <p id="wl-text"></p>
+  <div id="wl-start" hidden>
+    <div class="wl-choices">
+      <button type="button" id="wl-sample"><b>Try the sample project</b><span>A small todo app with a Captain, a Builder, QA and a few tasks. Then a short tour.</span></button>
+      <button type="button" id="wl-new" class="ghost"><b>Create a new project</b><span>Keelfleet makes a folder with a git repo for you.</span></button>
+      <button type="button" id="wl-open" class="ghost"><b>Open an existing folder</b><span>Point Keelfleet at a repo you already have.</span></button>
+    </div>
+    <div class="err" id="wl-err" role="alert"></div>
+  </div>
+  <div class="wl-dots" id="wl-dots" aria-hidden="true"></div>
+  <div class="row"><button type="button" class="ghost" id="wl-skip">Skip, start with a blank project</button><span class="spacer"></span><button type="button" class="ghost" id="wl-back">Back</button><button type="button" id="wl-next">Next</button></div>
+</dialog>
+
+<div id="tour" class="tour" hidden>
+  <div class="tour-spot" id="tour-spot"></div>
+  <div class="tour-card" id="tour-card" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-text" tabindex="-1">
+    <div class="muted small" id="tour-step"></div>
+    <h4 id="tour-title"></h4>
+    <p id="tour-text"></p>
+    <div class="row"><button type="button" class="ghost" id="tour-skip">End tour</button><span class="spacer"></span><button type="button" class="ghost" id="tour-back">Back</button><button type="button" id="tour-next">Next</button></div>
+  </div>
+</div>
+
+<script src="/cards.js"></script>
+<script src="/taskfilter.js"></script>
+<script src="/onboarding.js"></script>
+<script src="/models.js"></script>
+<script src="/usage.js"></script>
+<script src="/skills.js"></script>
+<script src="/attention.js"></script>
+<script src="/notify.js"></script>
+<script src="/trashlist.js"></script>
+<script src="/drafts.js"></script>
+<script src="/access.js"></script>
+<script src="/tree.js"></script>
+<script src="/chatmd.js"></script>
+<script src="/chatui.js"></script>
+<script src="/rank.js"></script>
+<script src="/crew.js"></script>
+<script src="/crewui.js"></script>
+<script src="/app-base.js"></script>
+<script src="/app-needs.js"></script>
+<script src="/app-settings.js"></script>
+<script src="/app-tree.js"></script>
+<script src="/app-tasks.js"></script>
+<script src="/app-usage.js"></script>
+<script src="/app-dev.js"></script>
+<script src="/app-simple.js"></script>
+<script src="/app-data.js"></script>
+<script src="/app-agents.js"></script>
+<script src="/app-help.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

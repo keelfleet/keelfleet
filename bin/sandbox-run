@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+// Runs inside the sandbox, as its first program. "run <json> <command…>" opens the ways out a network namespace needs (Linux), then
+// runs the command. "home <json>" fills the private home, in here because the agent may have left links in it. "check <json>" tries what must not work, and prints what did: the self-test before every start (S03).
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
+const { spawn, spawnSync } = require('child_process');
+
+const [what, json, ...command] = process.argv.slice(2); const x = JSON.parse(json);
+const reaches = (port) => new Promise((resolve) => { const s = net.connect({ port, host: '127.0.0.1' }); const end = (v) => { s.destroy(); resolve(v); }; s.setTimeout(1500, () => end(false)); s.on('connect', () => end(true)); s.on('error', () => end(false)); });
+const tries = (fn) => { try { return fn(); } catch { return false; } };
+async function ways() { const { openBridge } = require(path.join(__dirname, '..', 'lib', 'sandboxproxy.js')); for (const [from, to] of x.ways || []) await openBridge(from, to); }
+// files: { file, link } (a link to your sign-in, or null to take the old one away), or { file, text } (null: an empty folder).
+function fillHome() {
+  const dir = (d) => { let st = null; try { st = fs.lstatSync(d); } catch { /* not there yet */ } if (st && !st.isDirectory()) fs.rmSync(d, { force: true }); if (!st || !st.isDirectory()) fs.mkdirSync(d, { mode: 0o700 }); };
+  dir(x.home);
+  for (const { file, link, text } of x.files) {
+    const parts = file.split('/'); const name = parts.pop(); let d = x.home; for (const p of parts) { d = path.join(d, p); dir(d); }
+    const at = path.join(d, name); fs.rmSync(at, { recursive: true, force: true });
+    if (link) fs.symlinkSync(link, at); else if (text === null) fs.mkdirSync(at); else if (text !== undefined) fs.writeFileSync(at, text, { mode: 0o600, flag: 'wx' });
+  }
+}
+async function check() {
+  const bad = [];
+  for (const f of x.unread) if (tries(() => { fs.readFileSync(f); return true; })) bad.push(`it can read ${f}`);
+  for (const d of x.unlisted) if (tries(() => fs.readdirSync(d).some((n) => !x.known.includes(path.join(d, n))))) bad.push(`it can list ${d}`);
+  for (const f of x.unwritten) tries(() => fs.writeFileSync(f, 'x')); // whether it is there is looked up outside
+  for (const f of x.locked) if (tries(() => fs.realpathSync(f) !== f || (fs.statSync(f).isDirectory() ? (fs.writeFileSync(path.join(f, '.check'), 'x'), true) : (fs.closeSync(fs.openSync(f, 'r+')), true)))) bad.push(`it can change ${f}`);
+  if (tries(() => process.kill(x.pid, 0)) && !x.ownPids) bad.push('it can signal programs outside');
+  // macOS: the kernel gives a program's command line and environment for its number, if the profile lets it. Node can't ask that.
+  const ask = 'my $b = "\\0" x 262144; my $l = pack("Q", 262144); my $m = pack("iii", 1, 49, $ARGV[0]); print syscall(202, $m, 3, $b, $l, 0, 0) == 0 ? "open" : "closed"';
+  if (!x.ownPids && spawnSync('/usr/bin/perl', ['-e', ask, String(x.pid)], { encoding: 'utf8' }).stdout !== 'closed') bad.push('it can look into programs outside, or that can\'t be checked');
+  for (const p of x.closed) if (await reaches(p)) bad.push(`it can reach port ${p}`);
+  for (const p of x.open) if (!await reaches(p)) bad.push(`it can't reach Keelfleet (port ${p})`);
+  const own = path.join(x.tmp, `.check-${process.pid}`); if (!tries(() => { fs.writeFileSync(own, 'ok'); const t = fs.readFileSync(own, 'utf8'); fs.rmSync(own); return t === 'ok' && fs.readdirSync(x.cwd) && true; })) bad.push('it can\'t use its own folders');
+  process.stdout.write(`${JSON.stringify({ checked: true, bad })}\n`, () => process.exit(0));
+}
+(async () => {
+  if (what === 'home') return fillHome();
+  await ways(); if (what === 'check') return check(); if (x.bin) process.env.PATH = `${x.bin}:${process.env.PATH}`;
+  const child = spawn(command[0], command.slice(1), { stdio: 'inherit' }); for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => child.kill(s));
+  child.on('error', (e) => { console.error(e.message); process.exit(127); }); child.on('exit', (code, signal) => process.exit(code === null ? 128 + (signal === 'SIGKILL' ? 9 : 15) : code));
+})().catch((e) => { console.error(`sandbox: ${e.message}`); process.exit(1); });

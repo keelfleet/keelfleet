@@ -1,7 +1,7 @@
 // Tests for the pre-release review, the parts that need no server. The ids are historical (see CONTRIBUTING.md).
 const test = require('node:test');
 const assert = require('node:assert');
-const { execFileSync, spawnSync } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -522,6 +522,25 @@ test('C1: when many start at once on a lock left by a crash, exactly one gets it
     const dir = tmp('kf-lock-'); put(path.join(dir, 'server.lock'), JSON.stringify({ pid: 999999, start: 'x' })); const at = Date.now() + 500;
     const r = await Promise.all(Array.from({ length: 6 }, () => new Promise((done) => { require('child_process').execFile(process.execPath, ['-e', code, dir, String(at)], (_, out) => done(out)); }))); assert.equal(r.filter((x) => x === '1').length, 1, r.join(' '));
   }
+});
+// The same under pressure: every step on the lock's files is held up for a random while, and starters come at different moments. All stay alive until the last has its answer.
+test('C1: exactly one gets a leftover lock, however the steps of the starters mix, and the lock is that one\'s', async () => {
+  const at = JSON.stringify(path.join(ROOT, 'lib', 'datalock.js'));
+  const code = `const fs = require('fs'); const slow = () => { if (Math.random() < 0.6) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.random() * 60); }; const L = require(${at}); for (const k of ['linkSync', 'renameSync', 'rmSync', 'openSync', 'readdirSync']) { const f = fs[k]; fs[k] = (...a) => { slow(); try { return f(...a); } finally { slow(); } }; } slow(); const r = L.take(process.argv[1]); process.stdout.write(JSON.stringify([process.pid, r.ok, r.pid || 0])); process.stdin.resume(); process.stdin.on('end', () => process.exit());`;
+  for (const odd of [JSON.stringify({ pid: 999999, start: 'x' }), 'half {', null, JSON.stringify({ pid: 999999, start: 'x' })]) {
+    const dir = tmp('kf-lock-'); const f = path.join(dir, 'server.lock'); if (odd === null) fs.mkdirSync(f); else put(f, odd); const kids = []; try {
+    const r = await Promise.all(Array.from({ length: 10 }, () => new Promise((done) => { const c = spawn(process.execPath, ['-e', code, dir], { stdio: ['pipe', 'pipe', 'inherit'] }); kids.push(c); c.stdout.once('data', (d) => done(JSON.parse(d))); c.once('exit', () => done(['it ended early'])); })));
+    const won = r.filter((x) => x[1]); assert.equal(won.length, 1, JSON.stringify(r)); assert.equal(JSON.parse(fs.readFileSync(f, 'utf8')).pid, won[0][0], 'the lock names it'); assert.deepEqual(fs.readdirSync(dir), ['server.lock'], 'nothing else is left'); } finally { await Promise.all(kids.map((c) => new Promise((done) => { if (c.exitCode !== null || c.signalCode) return done(); c.once('exit', done); c.kill('SIGKILL'); }))); }
+  }
+});
+test('C1: a new lock is never moved away by one that still saw the old one; one that dies while it takes over isn\'t in the way', () => {
+  const at = JSON.stringify(path.join(ROOT, 'lib', 'datalock.js')); const stale = JSON.stringify({ pid: 999999, start: 'x' });
+  // Stopped just before a step that changes a file, and before the one after it, while each time another one starts and has its answer.
+  const inner = `const r = require(${at}).take(process.argv[1]); process.stdout.write(r.ok ? '1' : '0'); process.stdin.resume();`;
+  const outer = `const fs = require('fs'); const { spawn } = require('child_process'); const dir = process.argv[1]; const stop = Number(process.argv[2]); let n = 0; const kids = []; let all = ''; const L = require(${at}); for (const k of ['linkSync', 'renameSync', 'rmSync']) { const f = fs[k]; fs[k] = (...a) => { const at = n++ - stop; if (at === 0 || at === 1) { let said = ''; const out = fs.openSync(dir + '.said' + at, 'w'); kids.push(spawn(process.execPath, ['-e', ${JSON.stringify(inner)}, dir], { stdio: ['pipe', out, 'inherit'] })); while (!(said = fs.readFileSync(dir + '.said' + at, 'utf8'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); all += said; } return f(...a); }; } const ok = L.take(dir).ok; fs.writeSync(1, (ok ? '1' : '0') + all); for (const c of kids) c.kill('SIGKILL'); process.exit();`;
+  let mixed = 0; for (let i = 0; i < 8; i++) { const dir = tmp('kf-lock-'); put(path.join(dir, 'server.lock'), stale); const r = spawnSync(process.execPath, ['-e', outer, dir, String(i)], { encoding: 'utf8', timeout: 20000 }); for (const n of [0, 1]) fs.rmSync(`${dir}.said${n}`, { force: true }); assert.match(r.stdout, /^(0*10*)$/, `step ${i}: exactly one gets it: ${r.stdout} ${r.stderr}`); if (r.stdout.length > 1) mixed++; } assert.ok(mixed >= 3, `${mixed} steps`);
+  const dir = tmp('kf-lock-'); put(path.join(dir, 'server.lock'), stale); const die = `const fs = require('fs'); fs.renameSync = () => process.kill(process.pid, 'SIGKILL'); require(${at}).take(process.argv[1]);`;
+  for (let i = 0; i < 3; i++) assert.equal(spawnSync(process.execPath, ['-e', die, dir]).signal, 'SIGKILL'); const a = lib('datalock').take(dir); assert.equal(a.ok, true); assert.deepEqual(fs.readdirSync(dir), ['server.lock']); a.release(); assert.deepEqual(fs.readdirSync(dir), []);
 });
 test('P6: a long chat file is rewritten now and then, not at every event, and always whole', () => {
   const { createChatLog } = lib('chatlog');

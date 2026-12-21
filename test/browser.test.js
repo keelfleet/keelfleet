@@ -177,6 +177,8 @@ const proj2 = async (name) => {
 const openProject = async (id, name) => {
   await page.eval(`localStorage.setItem('keelfleet-project', '${id}'); localStorage.setItem('keelfleet-view', 'simple'); return 1`);
   await page.go(`${K.U}/?token=${K.H}`);
+  // The name is empty until the first state is there. The project menu is filled once, when it opens: opened before that, it stays without projects.
+  await page.until(`document.querySelector('#proj-name').textContent !== ''`, process.env.CI ? 30000 : 8000);
   if (await page.eval(`return document.querySelector('#proj-name').textContent !== '${name}'`)) {
     await page.until(`document.querySelector('#project-switch')`);
     await page.eval(`document.querySelector('#project-switch').click(); return 1`);

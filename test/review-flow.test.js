@@ -1,5 +1,5 @@
-// End-to-end tests for the pre-launch review. Each has a server of its own, with fakes instead of
-// the AI CLIs. The ids are the findings'.
+// End-to-end tests for the pre-release review. Each has a server of its own, with fakes instead of
+// the AI CLIs. The ids are historical (see CONTRIBUTING.md).
 const test = require('node:test');
 const assert = require('node:assert');
 const { execFileSync, spawn } = require('child_process');
@@ -62,7 +62,7 @@ test.describe('the pre-launch review, end to end', { concurrency: 4 }, () => {
     await until(() => got.some((m) => m.includes('chat-history')), 5000, 'the last message is answered'); await sleep(300); assert.ok(!got.some((m) => /NOT-FOR-YOU|scrollback/.test(m))); assert.equal((await K.api('GET', '/api/state')).status, 200); ws.close();
   });
   // A commit that arrives while the search runs: a stand-in for gitleaks makes it.
-  test('N05: memory, notes and the log that an agent turned into links read and change nothing elsewhere', async (t) => {
+  test('memory, notes and the log that an agent turned into links read and change nothing elsewhere', async (t) => {
     const { K, T, PID, REPO, said } = await open(t, { team: { Dev: 'developer' } }); const away = path.join(tmp('kf-away-'), 'secret.md'); fs.writeFileSync(away, '- SECRET5 stays here\n');
     const own = [path.join(REPO, '.keelfleet', 'memory.md'), path.join(REPO, '.keelfleet', 'agents', 'dev.md'), path.join(REPO, '.keelfleet', 'log.md')]; for (const f of own) { assert.ok(fs.existsSync(f), f); fs.rmSync(f); fs.symlinkSync(away, f); }
     const r = await K.crew(T.Dev, { cmd: 'remember', text: 'WRITTEN5' }); assert.equal(r.status, 409); await K.crew(T.Dev, { cmd: 'note', text: 'WRITTEN5' }); assert.equal(fs.readFileSync(away, 'utf8'), '- SECRET5 stays here\n');
@@ -71,14 +71,14 @@ test.describe('the pre-launch review, end to end', { concurrency: 4 }, () => {
     assert.equal(fs.readFileSync(away, 'utf8'), '- SECRET5 stays here\n', 'nor did the log of what happened since go there');
     const bad = makeRepo(); const there = tmp('kf-away-'); for (const f of ['memory.md', 'lessons.md']) fs.writeFileSync(path.join(there, f), 'x'); fs.symlinkSync(there, path.join(bad, '.keelfleet')); const add = await K.api('POST', '/api/projects', { path: bad, name: 'linked' }); assert.equal(add.status, 400, JSON.stringify(add.body)); assert.ok(!(await K.state()).projects.some((p) => p.name === 'linked'), 'nor is such a project added'); assert.deepEqual(fs.readdirSync(there), ['lessons.md', 'memory.md'], 'and nothing is made there');
   });
-  test('N05: an agent whose folder became a link works nowhere else, and nothing is written there', async (t) => {
+  test('an agent whose folder became a link works nowhere else, and nothing is written there', async (t) => {
     const { K, T, PID, REPO } = await open(t, { team: { Dev: 'developer' } }); await ok(K.api('PATCH', `/api/projects/${PID}`, { policy: { route: 'human' } })); const out = tmp('kf-home-'); fs.writeFileSync(path.join(out, 'private.txt'), 'x'); const { cwd, id } = T.Dev; fs.renameSync(cwd, `${cwd}-aside`); fs.symlinkSync(out, cwd);
     await ok(K.api('POST', `/api/agents/${id}/send`, { text: `!perm cat ${out}/private.txt` })); const p = await until(async () => (await K.state()).prompts.find((x) => x.status === 'open'), 10000, 'the human is asked'); assert.equal(p.risk, 'high'); await ok(K.api('POST', `/api/prompts/${p.id}/answer`, { option: 'deny' }));
     fs.writeFileSync(path.join(out, '.env'), 'K=1'); await ok(K.api('POST', `/api/agents/${id}/send`, { text: '!perm cat .env' })); await until(async () => (await K.state()).events.some((e) => /\.env file/.test(e.text)), 10000, 'an .env there is not its own, so it is refused'); fs.rmSync(path.join(out, '.env'));
     await ok(K.api('POST', `/api/agents/${id}/stop`)); await until(async () => !(await K.agent('Dev')).live, 10000, 'stopped'); await K.api('POST', `/api/agents/${id}/start`); const x = await until(async () => { const a = await K.agent('Dev'); return a.lastError && !a.live ? a : null; }, 10000, 'it doesn\'t start'); assert.match(x.lastError, /is a link/); assert.deepEqual(fs.readdirSync(out), ['private.txt']); assert.ok(REPO);
     assert.throws(() => require('../lib/skills').place(cwd, '.claude/skills', [{ name: 'abc', version: '1', files: [{ path: 'SKILL.md', data: 'eA==' }] }], [], REPO), /linked folder/);
   });
-  test('N04: when git can\'t say whether an agent has uncommitted work, that is said, and nothing is merged', async (t) => {
+  test('when git can\'t say whether an agent has uncommitted work, that is said, and nothing is merged', async (t) => {
     const { K, REPO, T, work } = await open(t, { team: { Dev: 'developer' }, env: { KEELFLEET_GIT_LOOK_MS: '800' } }); const a = T.Dev; work(a, 'one.js'); const pipe = path.join(a.cwd, '.gitignore'); execFileSync('mkfifo', [pipe]);
     const r = await K.api('POST', `/api/agents/${a.id}/merge`, {}); assert.equal(r.status, 409); assert.match(r.body.error, /can't tell whether .*isn't an ordinary file/); assert.ok(!fs.existsSync(path.join(REPO, 'one.js')));
     fs.rmSync(pipe); await ok(K.api('POST', `/api/agents/${a.id}/merge`, {})); assert.ok(fs.existsSync(path.join(REPO, 'one.js')));
@@ -231,7 +231,7 @@ process.stdin.on('end',()=>process.exit(0));`); // it never ends its turn
     await sleep(3000); const x = await task('f001'); assert.equal(x.held, true, 'still held for QA'); assert.ok(!x.checkers[0].done, 'nobody decided for QA'); assert.ok(!JSON.parse(fs.readFileSync(path.join(data, 'state.json'), 'utf8')).agents.some((a) => a.freshFor), 'a mark whose timer is gone');
     await ok(K.api('POST', '/api/agents/a1/remove')); const y = await until(async () => { const z = await task('f002'); return z.reviewerId !== 'a1' ? z : null; }, 5000, 'routed again'); assert.equal(y.status, 'review'); assert.ok(y.stage === 'human' || y.reviewerId);
   });
-  test('N06: a Critic who restarts on its stronger model is waited for', async (t) => {
+  test('a Critic who restarts on its stronger model is waited for', async (t) => {
     const { K, T, work, task } = await open(t, { team: { Cap: 'manager', Critic: 'reviewer', Dev: 'developer' }, habits: '--stubborn' }); const one = await ok(K.api('POST', '/api/tasks', { projectId: T.Dev.projectId, title: 'Add a library', agentId: T.Dev.id }));
     await until(async () => (await task(one.id)).status === 'doing', 10000, 'it starts'); fs.writeFileSync(path.join(T.Dev.cwd, 'package.json'), '{"dependencies":{"left-pad":"1.3.0"}}\n'); work(T.Dev, 'a.js'); await ok(K.crew(T.Dev, { cmd: 'done', taskId: one.id, text: 'added; tests pass' }));
     const event = (re) => until(async () => (await K.state()).events.filter((e) => re.test(e.text)), 15000, String(re)); await event(/Critic reviews "Add a library" on opus/); const starts = async () => (await K.state()).events.filter((e) => /^Critic started/.test(e.text)).length;
@@ -323,7 +323,7 @@ process.stdin.on('end',()=>process.exit(0));`); // it never ends its turn
     const { K, T, PID, said } = await open(t, { team: { Cap: 'manager', Dev: 'developer' }, env: { KEELFLEET_CAPTAIN_STEPS: 'off', KEELFLEET_FRESH_WAIT_MS: '200' } }); const x = await ok(K.api('POST', '/api/tasks', { projectId: PID, title: 'Effortful', detail: 'MARK3' })); await ok(K.crew(T.Cap, { cmd: 'effort', taskId: x.id, text: 'high' }));
     const n = (await said(T.Dev)).length; await ok(K.api('PATCH', `/api/tasks/${x.id}`, { agentId: T.Dev.id })); const text = async () => (await said(T.Dev)).slice(n).join('\n'); await until(async () => /MARK3/.test(await text()), 20000, 'its task'); await sleep(3000); assert.equal((await text()).split('MARK3').length - 1, 1);
   });
-  test('N07: Claude never starts without Keelfleet\'s check, and starts once its --help can be read', async (t) => {
+  test('Claude never starts without Keelfleet\'s check, and starts once its --help can be read', async (t) => {
     const bin = tmp('kf-bin-'); const off = path.join(bin, 'off'); const args = path.join(bin, 'args'); fs.writeFileSync(off, '');
     fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nif [ "$1" = --help ]; then [ -e ${off} ] && exit 1; echo "--effort --settings"; exit 0; fi\necho "$@" >> ${args}\nexec node ${path.join(__dirname, 'fake-engine.js')}\n`, { mode: 0o755 });
     const sh = path.join(bin, 'sh'); fs.writeFileSync(sh, '#!/bin/sh\nshift; exec /bin/sh -c "$@"\n', { mode: 0o755 });

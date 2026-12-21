@@ -1,8 +1,8 @@
 # Project tree for Keelfleet v0.3
 
-> History: written before this was built, and kept for its reasoning. The [README](../README.md) describes how Keelfleet works now.
+> Historical design: one project tree for both views. The [README](../README.md) describes how Keelfleet works now.
 
-Design for d346797752bf against main at 10dda7e. Vanilla JS and CSS, no build step. All row data is available in the current snapshot.
+Vanilla JS and CSS, no build step. All row data is available in the current snapshot.
 
 ## 1. One sidebar for both views
 

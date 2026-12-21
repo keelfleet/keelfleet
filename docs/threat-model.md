@@ -34,7 +34,7 @@ Status words: **enforced** means a test shows it. **Filter** means it catches or
 | B2 | Agent to the server | `crew`, with the agent's token | Role checked on the server for every command: enforced |
 | B3 | Agent to your files and programs | Commands and file tools | Deny list, risk rating, script check: **filter**. In sandbox mode: enforced on macOS |
 | B4 | Agent to agent | Worktrees, shared notes, `crew` | Own worktree and token. Files of others: **filter**. In sandbox mode, in a git project: enforced on macOS |
-| B5 | Agent's files to the server | Git repositories, notes, logs that the server reads | The server must treat them as hostile input. See N01 |
+| B5 | Agent's files to the server | Git repositories, notes, logs that the server reads | The server must treat them as hostile input. |
 | B6 | Agent's work to the main branch | Merge | Only with your approval, bound to what was reviewed |
 | B7 | Agent to the network | Commands, the CLI's web tools | Asks first: **filter**. In sandbox mode only the hosts on the list: enforced on macOS |
 | B8 | Skills and settings to the agent | Files the CLI loads | Approval of the exact version: enforced |

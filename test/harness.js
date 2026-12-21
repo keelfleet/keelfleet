@@ -41,7 +41,7 @@ const freePort = () => new Promise((resolve, reject) => {
   srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
 });
 
-// What the page sends along when you approve something: which state of the task, merge, demo or branch you saw (KF-F11). A test that
+// What the page sends along when you approve something: which state of the task, merge, demo or branch you saw. A test that
 // sends its own, or uses raw(), leaves that out.
 async function asPage(raw, method, url, body) {
   const m = /^\/api\/(tasks|merges|projects|agents)\/([\w-]+)(?:\/(demo\/approve|approve-all|approve|merge))?$/.exec(url); const b = body || {}; let more = {};
@@ -85,7 +85,7 @@ async function startServer({ env = {}, data, engines = {} } = {}) {
   const log = (id) => { try { return fs.readFileSync(path.join(DATA, 'logs', `${id}.log`), 'utf8'); } catch { return ''; } };
   const agentToken = (id) => JSON.parse(fs.readFileSync(path.join(DATA, 'agent-tokens.json'), 'utf8'))[id];
   // Calls /api/crew as an agent, the way bin/crew does.
-  // An approval and a PASS name the commit under review, as the request tells an agent to (KF-F03); say: exactly: true to leave that to the test.
+  // An approval and a PASS name the commit under review, as the request tells an agent to; say: exactly: true to leave that to the test.
   async function crew(a, { exactly, ...body }) {
     const pass = body.cmd === 'comment' && /^PASS/.test(body.text || '') && !/\b[0-9a-f]{12,64}\b/.test(body.text);
     if (!exactly && (pass || (body.cmd === 'approve' && !body.commit))) { const t = (await state()).tasks.find((x) => x.id === body.taskId); const c = t && t.commit && t.commit.slice(0, 12); if (c) body = pass ? { ...body, text: body.text.replace(/^PASS/, `PASS ${c}`) } : { ...body, commit: c }; }

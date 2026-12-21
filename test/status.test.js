@@ -7,7 +7,7 @@ const screen = (...lines) => lines.join('\n');
 
 test('reads Claude Code tool lines from the screen', () => {
   assert.equal(ST.readActivity(screen('> fix the build', '⏺ Bash(npm test)', '  ⎿  Running…', '✻ Pondering… (12s · esc to interrupt)')), 'running tests (npm test)');
-  assert.equal(ST.readActivity(screen('⏺ Read(lib/screen.js)', '  ⎿  Read 83 lines', '⏺ Update(/home/x/proj/src/app.js)', '  ⎿  Updated with 3 additions')), 'editing src/app.js');
+  for (const home of ['/Users/x', '/home/x']) assert.equal(ST.readActivity(screen('⏺ Read(lib/screen.js)', '  ⎿  Read 83 lines', `⏺ Update(${home}/proj/src/app.js)`, '  ⎿  Updated with 3 additions')), 'editing src/app.js', home);
   assert.equal(ST.readActivity(screen('⏺ Bash(git status --porcelain)')), 'running git status --porcelain');
   assert.equal(ST.readActivity(screen('⏺ Grep(pattern: "foo")')), 'searching the code');
   assert.equal(ST.readActivity(screen('● WebFetch(https://example.com)')), 'researching on the web');

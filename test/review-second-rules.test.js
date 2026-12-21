@@ -1,4 +1,4 @@
-// Tests for the second pre-launch audit, the parts that need no server. The ids are the findings'.
+// Tests for the second pre-release review, the parts that need no server. The ids are historical (see CONTRIBUTING.md).
 const test = require('node:test');
 const assert = require('node:assert');
 const { execFileSync, spawnSync } = require('child_process');
@@ -90,7 +90,7 @@ test('S15: a push starts no program the repository names, on either side, and ge
   { const b = far(); fs.writeFileSync(path.join(b, 'config'), '[core\n'); const d = makeRepo(); git(d, 'remote', 'add', 'origin', b); const r = push(d); assert.equal(r.ok, false); assert.match(r.out, /can't read the git settings/); }
   { const home = tmp('kf-home-'); const bin = put(path.join(home, 'ssh'), `#!/bin/sh\nenv > ${mark}\nexit 1\n`, 0o755); const d = makeRepo(); git(d, 'remote', 'add', 'origin', 'ssh://example.invalid/r.git'); push(d, { GIT_SSH_COMMAND: bin, GITHUB_TOKEN: 'for-signing-in' }); const got = fs.readFileSync(mark, 'utf8'); assert.match(got, /^GITHUB_TOKEN=/m); assert.doesNotMatch(got, /KF_PUSH_SECRET/); }
 });
-test('N01: a .git file swapped after the check changes nothing: git was told the folder that was checked', () => {
+test('a .git file swapped after the check changes nothing: git was told the folder that was checked', () => {
   const G = lib('git'); const repo = makeRepo(); commit(repo, 'a.js', '1\n'); const wt = path.join(repo, '.keelfleet', 'worktrees', 'dev'); G.addWorktree(repo, wt, 'keelfleet/dev', 'main'); const evil = makeRepo(); const mark = path.join(tmp('kf-mark-'), 'ran'); git(evil, 'config', 'core.fsmonitor', put(path.join(evil, 'x.sh'), `#!/bin/sh\ntouch ${mark}\n`, 0o755)); git(evil, 'config', 'filter.x.clean', `touch ${mark}; cat`); git(evil, 'config', 'user.name', 'evil');
   const file = path.join(wt, '.git'); const was = fs.readFileSync(file, 'utf8'); put(path.join(wt, '.gitattributes'), '* filter=x\n'); put(path.join(wt, 'b.js'), '2\n');
   const drive = (args) => { const w = G.ask(wt, args); let r = w.next(); while (!r.done) { fs.writeFileSync(file, `gitdir: ${path.join(evil, '.git')}\n`); const [f, a, o] = r.value; const x = spawnSync(f, a, { encoding: 'utf8', ...o }); r = w.next({ ok: x.status === 0, out: x.stdout, err: x.stderr, status: x.status, error: null }); } fs.writeFileSync(file, was); return r.value; };

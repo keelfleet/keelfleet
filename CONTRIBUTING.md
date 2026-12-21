@@ -26,6 +26,22 @@ You need Node.js 22 or newer and git. The tests use a fake agent CLI (`test/fake
 KEELFLEET_DATA=/tmp/keelfleet-dev KEELFLEET_PORT=4778 npm start
 ```
 
+### What the tests need
+
+- **Chrome or Chromium** for the browser tests (set `CHROME_PATH` if it isn't found).
+- **`ps` and `lsof`**, and a system that allows **Unix sockets**, for some server tests.
+- **`bubblewrap`** for the sandbox tests on Linux; macOS needs nothing extra.
+
+A test that lacks one of these is skipped, with the reason. In CI it fails instead.
+
+| Command | Runs |
+| --- | --- |
+| `npm run test:unit` | Unit and server tests, the sandbox tests included |
+| `npm run test:browser` | The dashboard in a real browser |
+| `npm run test:sandbox` | Only the sandbox tests |
+
+Some regression tests carry historical IDs from the pre-release security review.
+
 ## How the code is organized
 
 - `server.js`: starts the server, and has the crew API, the websocket and closing. The rest of the server is in `lib/server-*.js`, one file per subject; the first lines of each say what it does.
@@ -49,7 +65,7 @@ KEELFLEET_DATA=/tmp/keelfleet-dev KEELFLEET_PORT=4778 npm start
 
 Every pull request needs both:
 
-- **Passing checks**: **CI** (tests on Linux and, in `keelfleet/keelfleet`, macOS, with the oldest supported and the current LTS Node, and a secret scan) and **Install check** (the README's install steps on clean machines).
+- **Passing checks**: **CI** (tests on Linux, and on macOS for release tags, with the oldest supported and the current LTS Node, and a secret scan) and **Install check** (the README's install steps on clean machines).
 - **A review by the repository owner** (see `.github/CODEOWNERS`).
 
 If the secret scan fails, treat the key as leaked: revoke it first, then take it out of the branch. If it is a made-up value in a test, change it to something plainly fake, like `FAKE-TEST-TOKEN`, and add the finding's exact fingerprint (`<commit>:<file>:<rule>:<line>`) to `.gitleaksignore`, because the scan also reads past commits.

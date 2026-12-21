@@ -6,7 +6,7 @@ Adopt the release order in [the UI overhaul](design-ui-overhaul.md#4-ranked-rele
 
 ## Where updates interrupt work
 
-Source audit at 10dda7e. These are code paths and risks, without browser timing measurements.
+From reading an early version of the source. These are code paths and risks, without browser timing measurements.
 
 - server.js:544–565,925–926 sends snapshots with all tasks and up to 300 events after changes and every two seconds while running or queued. public/app.js:92–98,113–121 replaces state and runs the active view for each snapshot, including rebuilding project options.
 - public/app.js:191–202,266–272 clears team cards and Developer agent rows. Even an unrelated update can discard a focused control. The Inbox signature skips some work but a changed signature replaces the entire section. Lines 238–244 rebuild up to 40 or 120 activity rows on an event.

@@ -1,13 +1,13 @@
 # Design: `crew start / stop / restart` (manager controls the team)
 
-> History: written before this was built, and kept for its reasoning. The [README](../README.md) describes how Keelfleet works now.
+> Historical design: manager-only start, stop and restart commands.
 
-Status: design for build, **revision 2** (Critic's must-fixes from `crew comments 5b178058a87b` applied; see §0). Revision 2 wins wherever it differs from the original text. Owner: Architect. Builder builds it. Approval goes Architect (first level), then Captain, and Ani merges.
-Approved scope (Ani, Dec 15, `.keelfleet/memory.md` "Next features" item 2): managers only, via `crew`, never the human token or the HTTP API.
-Baseline: `main` at `10dda7e` (v0.3). Line numbers refer to that commit.
+This is revision 2. Where §0 differs from the original text below it, §0 wins.
+Scope: managers only, via `crew`, never the human token or the HTTP API.
+Line numbers refer to an early version of the code and no longer match.
 Files: **`server.js`, `bin/crew`, `lib/roles.js` only.** Nothing in `public/*`.
 
-## 0. Revision 2: must-fixes (Critic review of a100c33)
+## 0. Revision 2: fixes from the design review
 
 | # | Finding | Decision |
 |---|---|---|
@@ -80,7 +80,7 @@ This is in scope because rules 5 and 6 depend on it. It also fixes the Stop butt
 | **Stop of a queued (not yet spawned) agent** | `stopAgent` removes it from the queue (`server.js:303-304`). The reply: `Removed <Name> from the start queue.` | – |
 | **Stop/restart of an agent mid-`typing`** | Allowed. `flush` timers already guard on `sessions.has` (`server.js:191`, `:195`). | No partial input is resent to a new session, because the outbox belongs to the old session. |
 | **Manager has no session** | Refused with a 409 (R4): the token alone isn't enough. | A stale token from a stopped session must not control teammates. |
-| **Cooldown scope** | Only `restart` has a cooldown (30 s, `RESTART_COOLDOWN_MS`). `start`/`stop` are idempotent, so repeating them is harmless. | Prevents restart loops. Matches Ani's rule. |
+| **Cooldown scope** | Only `restart` has a cooldown (30 s, `RESTART_COOLDOWN_MS`). `start`/`stop` are idempotent, so repeating them is harmless. | Prevents restart loops. |
 
 ## 5. `crew team` output (rule 8)
 
@@ -110,10 +110,10 @@ Each line is built as `· ${st.stage}${st.stage === 'working' || st.stage === 'i
 **`lib/roles.js`**
 - In the manager-only block (`lib/roles.js:139-142`), add: `` `crew start <Agent>` / `crew stop <Agent> ["reason"]` / `crew restart <Agent> ["reason"]`: control teammates' sessions (not yourself or other managers). Use restart for a stuck or looping agent; stopping keeps its task open. ``
 
-## 7. Definition of done (Builder)
+## 7. Acceptance checks
 
 1. `node --check server.js && node --check bin/crew` passes, and `npm test` still passes.
-2. All 8 rules are demonstrated with real `crew` output pasted into `crew done` (from the Captain's terminal, plus one non-manager terminal for rule 1):
+2. All 8 rules are demonstrated with real `crew` output (from a manager's terminal, plus one non-manager terminal for rule 1):
    1. a lead (e.g. Architect) runs `crew stop Builder` and gets a 403;
    2. an unknown or other-project name gets a 404;
    3. `crew stop Captain` (self) and stopping another manager are refused;
@@ -126,7 +126,7 @@ Each line is built as `· ${st.stage}${st.stage === 'working' || st.stage === 'i
 4. The manager role brief lists them, checked with a freshly written `.keelfleet/roles/<manager>.md`.
 5. Stopping an agent within 20 s of start doesn't set `status: 'error'` (§3).
 6. No changes outside `server.js`, `bin/crew` and `lib/roles.js`.
-7. **Revision 2 checks (show each in `crew done`):**
+7. **Revision 2 checks:**
    1. R1: the target's terminal never contains the reason text. A restarted Shell/custom agent receives zero automated bytes.
    2. R2: with agents `QA One` and `QA-One`, `crew stop QA-One` stops `QA-One`, and an ambiguous slug gives a 404 listing both.
    3. R3: `crew restart X`, then `crew stop X` within 300 ms of its exit, leaves X stopped with no respawn. Remove mid-restart behaves the same.
@@ -134,5 +134,3 @@ Each line is built as `· ${st.stage}${st.stage === 'working' || st.stage === 'i
    5. R5: the second restart while one is pending gets a 409; after it completes and within 30 s, a 429.
    6. R6: the reply says `0 ahead` when the target is next.
    7. R7: on an idle queue the reply says `Starting <Name> now.`
-
-QA writes the automated tests in parallel (task `22b60de0dd51`). Builder doesn't edit `test/**`.

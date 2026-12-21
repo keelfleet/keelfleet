@@ -3,7 +3,16 @@ node_modules
 *.log
 .DS_Store
 
-# Agent review notes (architect, critic and other reviews): kept locally, not published
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private notes: kept local, not published
+docs/archive/
+docs/private/
 
 # Claude Code config: kept local, not published
 .claude/

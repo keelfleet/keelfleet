@@ -1,4 +1,4 @@
-// Tests for the pre-launch review, the parts that need no server. The ids are the findings'.
+// Tests for the pre-release review, the parts that need no server. The ids are historical (see CONTRIBUTING.md).
 const test = require('node:test');
 const assert = require('node:assert');
 const { execFileSync, spawnSync } = require('child_process');
@@ -33,9 +33,9 @@ test('W3: crew speaks only for the agent that runs it', () => {
   assert.equal(S.isOwn(me, {}, () => [10, 20]), false, 'also with the variables taken away');
   assert.equal(S.isOwn(me, { KEELFLEET_AGENT: 'Dev', KEELFLEET_AGENT_TOKEN: 't-dev' }, () => [10, 4242]), true, 'its own process, with an environment left over from another session (Codex)');
   assert.equal(S.isOwn(me, { KEELFLEET_AGENT_TOKEN: 't-cap' }, () => null), true, 'its own token');
-  assert.equal(S.isOwn(me, { KEELFLEET_AGENT_TOKEN: 't-dev' }, () => null), false, 'N27: a teammate, when the computer doesn\'t say who started whom'); assert.equal(S.isOwn(me, { KEELFLEET_AGENT: 'Cap' }, () => null), false, 'N27: a name alone is no proof');
+  assert.equal(S.isOwn(me, { KEELFLEET_AGENT_TOKEN: 't-dev' }, () => null), false, 'a teammate, when the computer doesn\'t say who started whom'); assert.equal(S.isOwn(me, { KEELFLEET_AGENT: 'Cap' }, () => null), false, 'a name alone is no proof');
 });
-test('W3, N27: the processes above this one are found, and a ps of the caller\'s own isn\'t asked', { skip: noParents() }, () => {
+test('W3: the processes above this one are found, and a ps of the caller\'s own isn\'t asked', { skip: noParents() }, () => {
   const S = lib('secrets'); assert.ok(S.ancestors().includes(process.ppid)); const bin = tmp('kf-ps-'); fs.writeFileSync(path.join(bin, 'ps'), `#!/bin/sh\necho "${process.pid} 4242"\n`, { mode: 0o755 }); const was = process.env.PATH; process.env.PATH = `${bin}:${was}`; try { const l = S.ancestors(); assert.ok(!l.includes(4242) && l.includes(process.ppid)); } finally { process.env.PATH = was; }
 });
 test('W3: bin/crew refuses in a teammate\'s folder', () => {
@@ -99,7 +99,7 @@ cd ../../.. && git grep --untracked --no-exclude-standard A
 tar --dir=../../.. -cf x.tar .
 `)) { assert.notEqual(risk(c).level, 'safe', c); assert.match(String(deny(c)), /\.env/, c); }
 });
-test('G4, G5, G10, G24, N02, W3: other spellings of what is for the human, and what is ordinary', () => {
+test('G4, G5, G10, G24, W3: other spellings of what is for the human, and what is ordinary', () => {
   all('high', list(String.raw`
 time -p rm -rf src
 git checkout :/
@@ -166,7 +166,7 @@ MAKEFLAGS=-j4 make
 `)) { assert.notEqual(risk(c).level, 'high', c); assert.equal(deny(c), null, c); }
   for (const f of ['.CLAUDE/settings.json', '.Git/config', '.hus\u212Ay/pre-commit']) { assert.equal(lib('cmdrisk').assess({ tool: 'Write', input: { file_path: path.join(wt, f) } }, { cwd: wt, roots: [wt], project: proj }).level, 'high', f); assert.ok(script(`fs.writeFileSync('${f}', x)`), f); }
 });
-test('W4, N03: a short command that names a great many places is answered at once', () => {
+test('W4: a short command that names a great many places is answered at once', () => {
   const V = '{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}{m,n}'; const cds = (n) => Array.from({ length: n }, (_, i) => `cd d${i}`).join(';');
   for (const c of [`cd a;cd b;cd c;cd d;ls ${Array(20).fill(V).join(' ')}`, `ls ${Array(100).fill(V).join(' ')}`]) { const t = cpu(); assert.match(String(deny(c)), /too many/); assert.ok(cpu() - t < 1500, `took ${cpu() - t} ms`); }
   for (const n of [16, 40]) { const t = cpu(); assert.notEqual(risk(`${cds(n)};cat a`).level, 'safe'); deny(`${cds(n)};cat a`); assert.ok(cpu() - t < 1500, `${n} times cd took ${cpu() - t} ms`); }
@@ -452,7 +452,7 @@ test('G22, G26: masking takes no longer for crafted text, and looks at any depth
   assert.match(mask(`sk-${'abcdefgh'.repeat(3)}1234`), /masked/);
 });
 
-test('N01: an agent can\'t make Keelfleet\'s git read settings the agent wrote', async () => {
+test('an agent can\'t make Keelfleet\'s git read settings the agent wrote', async () => {
   const G = lib('git'); const repo = makeRepo(); const marks = tmp('kf-ran-');
   const setup = (name) => { const dir = path.join(repo, '.keelfleet', 'worktrees', name); G.addWorktree(repo, dir, `keelfleet/${name}`, 'main'); return dir; };
   // A repository of the agent's own whose settings start a program as soon as git looks at a file.
@@ -474,7 +474,7 @@ test('N01: an agent can\'t make Keelfleet\'s git read settings the agent wrote',
   // A project that is itself a worktree of another repository still works.
   const second = path.join(tmp('kf-second-'), 'w'); git(repo, 'worktree', 'add', '-q', '-b', 'second', second, 'main'); const deep = path.join(second, '.keelfleet', 'worktrees', 'a'); G.addWorktree(second, deep, 'keelfleet/deep', 'second'); assert.ok(G.tryGit(deep, ['status']).ok);
 });
-test('N01: a repository inside the agent\'s folder can\'t start a program either, nor can a space hide another one', () => {
+test('a repository inside the agent\'s folder can\'t start a program either, nor can a space hide another one', () => {
   const G = lib('git'); const marks = tmp('kf-ran-');
   const setup = (name, { modules = false, main = false } = {}) => {
     const repo = makeRepo(); let dir = path.join(repo, '.keelfleet', 'worktrees', 'dev'); G.addWorktree(repo, dir, 'keelfleet/dev', 'main'); commit(repo, 'later.txt', '1\n');
@@ -489,7 +489,7 @@ test('N01: a repository inside the agent\'s folder can\'t start a program either
   const there = G.tryGit(setup('main', { modules: true, main: true }), ['merge', '--no-ff', '--no-edit', '-m', 'x', 'mate']); assert.ok(there.ok, there.out); assert.deepEqual(fs.readdirSync(marks), [], 'nor in the main folder');
   for (const tail of [' ', '\t', '\u00a0']) { const repo = makeRepo(); const dir = path.join(repo, '.keelfleet', 'worktrees', 'dev'); G.addWorktree(repo, dir, 'keelfleet/dev', 'main'); fs.cpSync(path.join(repo, '.git'), path.join(repo, 'copy'), { recursive: true }); fs.renameSync(path.join(repo, 'copy'), path.join(repo, '.git', 'worktrees', `..${tail}`)); put(path.join(repo, '.git', 'worktrees', 'dev', 'commondir'), `../..${tail}\n`); assert.match(G.tryGit(dir, ['status']).out, /doesn't run git in/, JSON.stringify(tail)); }
 });
-test('N02: variables that load code are for the human, however they are set', () => {
+test('variables that load code are for the human, however they are set', () => {
   all('high', ['GIT_DIR=./fake git status', 'env GIT_DIR=./fake git status', 'export GIT_CONFIG_GLOBAL=./x && git status', 'PAGER=./x.sh git log', 'PYTHONPATH=../cap python3 src/a.py', 'env -i LD_PRELOAD=./x.so ls', 'NODE_PATH=./x npm test']);
   for (const c of ['PORT=3000 npm test', 'CI=1 npm test', 'NODE_ENV=test npm test', 'GIT_AUTHOR_NAME=Dev git commit -m x']) assert.notEqual(risk(c).level, 'high', c);
 });
@@ -540,7 +540,7 @@ test('F8: a permission card changes with everything it shows', () => {
 test('T10: QA has one rule about what to post', () => {
   const skill = fs.readFileSync(path.join(ROOT, 'skills/defaults/test-a-slice/SKILL.md'), 'utf8'); assert.doesNotMatch(skill, /first failure/); assert.match(skill, /Post them all in one FAIL/);
 });
-test('N04: a pipe in an agent\'s folder can\'t stop the server, whether git or Keelfleet would open it', () => {
+test('a pipe in an agent\'s folder can\'t stop the server, whether git or Keelfleet would open it', () => {
   // In a process of its own: without the fix it never ends.
   const repo = makeRepo(); const dir = path.join(repo, '.keelfleet', 'worktrees', 'dev'); lib('git').addWorktree(repo, dir, 'keelfleet/dev', 'main'); commit(repo, 'later.txt', '1\n'); fs.mkdirSync(path.join(dir, 'sub')); fs.writeFileSync(path.join(dir, 'sub', 'x'), '1');
   const ask = (code) => require('child_process').spawnSync(process.execPath, ['-e', `const G=require('${ROOT}/lib/git');const P=require('${ROOT}/lib/plainfile');const d=${JSON.stringify(dir)};(async()=>{const t=Date.now();const r=await (${code});console.log(JSON.stringify([r,Date.now()-t]))})()`], { encoding: 'utf8', timeout: 12000, killSignal: 'SIGKILL', env: { ...process.env, ...GIT_ENV, KEELFLEET_GIT_LOOK_MS: '700' } });
@@ -553,7 +553,7 @@ test('N04: a pipe in an agent\'s folder can\'t stop the server, whether git or K
   }
   const pipe = path.join(dir, 'notes.md'); execFileSync('mkfifo', [pipe]); for (const c of [`P.read(d+'/notes.md')`, `P.append(d+'/notes.md','x')`, `P.write(d+'/notes.md','x')`, `P.readLinked(d+'/notes.md')`]) { const r = ask(`(()=>{try{${c};return 1}catch(e){return e.code}})()`); assert.equal(r.status, 0, c); assert.equal(JSON.parse(r.stdout)[0], 'KF_NOT_PLAIN', c); }
 });
-test('N04: a merge looks at exactly the pipes git would open, wherever they are, and other readers never wait either', async (t) => {
+test('a merge looks at exactly the pipes git would open, wherever they are, and other readers never wait either', async (t) => {
   const net = require('net');
   const repo = makeRepo(); const dir = path.join(repo, '.keelfleet', 'worktrees', 'dev'); const G = lib('git'); git(repo, 'checkout', '-q', '-b', 'mate'); for (const f of ['worktrees/m', 'src/a/b/m']) { put(path.join(repo, f), '1'); git(repo, 'add', f); } git(repo, 'commit', '-q', '-m', 'm'); git(repo, 'checkout', '-q', 'main'); G.addWorktree(repo, dir, 'keelfleet/dev', 'main');
   fs.mkdirSync(path.join(dir, 'node_modules')); for (let i = 0; i < 50100; i++) fs.writeFileSync(path.join(dir, 'node_modules', `f${i}`), '');
@@ -582,14 +582,14 @@ test('N04: a merge looks at exactly the pipes git would open, wherever they are,
   // Pipes that come and go don't cost the full wait again and again.
   const spin = run(`(()=>{const l=[];for(let i=0;i<3;i++){const f=d+'/g'+i;require('fs').mkdirSync(f);require('child_process').execFileSync('mkfifo',[f+'/.gitignore']);const t=Date.now();G.tryGit(d,['status']);l.push(Date.now()-t);require('fs').rmSync(f,{recursive:true});G.tryGit(d,['status'])}return l})()`); assert.ok(spin[2] < 300, spin.join());
 });
-test('N04: making a worktree may take long, and a half-made one is never used', () => {
+test('making a worktree may take long, and a half-made one is never used', () => {
   const make = (smudge) => { const repo = makeRepo(); put(path.join(repo, '.gitattributes'), '*.big filter=slow\n'); for (let i = 0; i < 3; i++) put(path.join(repo, `f${i}.big`), `x${i}`); git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'b'); git(repo, 'config', 'filter.slow.smudge', smudge); git(repo, 'config', 'filter.slow.required', 'true'); git(repo, 'config', 'filter.slow.clean', 'cat'); return repo; };
   const add = (repo) => { const dir = path.join(repo, '.keelfleet', 'worktrees', 'dev'); const r = require('child_process').spawnSync(process.execPath, ['-e', `const G=require('${ROOT}/lib/git');try{G.addWorktree(${JSON.stringify(repo)},${JSON.stringify(dir)},'keelfleet/dev','main');console.log('made')}catch(e){console.log('failed');console.error(e.message)}`], { encoding: 'utf8', timeout: 30000, env: { ...process.env, ...GIT_ENV, KEELFLEET_GIT_PROGRAMS: 'on', KEELFLEET_GIT_LOOK_MS: '500' } }); return [r.stdout.trim(), fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /big$/.test(f)).length : 0, dir]; };
   const slow = make('sleep 0.4; cat'); assert.deepEqual(add(slow).slice(0, 2), ['made', 3], 'longer than a look may take');
   const bad = make('exit 1'); assert.deepEqual(add(bad).slice(0, 2), ['failed', 0]); git(bad, 'config', 'filter.slow.smudge', 'cat'); const [said, n, dir] = add(bad); assert.deepEqual([said, n], ['made', 3], 'the next start makes it whole'); assert.equal(git(dir, 'status', '--porcelain'), '');
   const hook = makeRepo(); put(path.join(hook, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\nexit 1\n'); fs.chmodSync(path.join(hook, '.git', 'hooks', 'post-checkout'), 0o755); assert.equal(add(hook)[0], 'made', 'only your own hook failed, and every file is there');
 });
-test('N05: Keelfleet never follows a link an agent left in place of a file', () => {
+test('Keelfleet never follows a link an agent left in place of a file', () => {
   const P = lib('plainfile'); const root = tmp('kf-plain-'); const away = tmp('kf-away-'); const secret = path.join(away, 'secret.txt'); fs.writeFileSync(secret, 'SECRET5'); const kf = path.join(root, '.keelfleet'); fs.mkdirSync(kf);
   const f = path.join(kf, 'memory.md'); fs.symlinkSync(secret, f); for (const go of [() => P.read(f, root), () => P.append(f, 'x', root), () => P.write(f, 'x', root)]) assert.throws(go, /isn't an ordinary file/); assert.equal(fs.readFileSync(secret, 'utf8'), 'SECRET5');
   fs.symlinkSync(away, path.join(kf, 'agents')); assert.throws(() => P.read(path.join(kf, 'agents', 'secret.txt'), root), /isn't an ordinary file/); assert.throws(() => P.write(path.join(kf, 'agents', 'new.md'), 'x', root)); assert.ok(!fs.existsSync(path.join(away, 'new.md')));
@@ -602,7 +602,7 @@ test('N05: Keelfleet never follows a link an agent left in place of a file', () 
   const repo = makeRepo(); const out = tmp('kf-out-'); put(path.join(out, 'demo', 'mine'), 'x'); fs.mkdirSync(path.join(repo, '.keelfleet')); const at = path.join(repo, '.keelfleet', 'tmp'); fs.symlinkSync(out, at); assert.throws(() => lib('demo').prepare(repo, at, 'main'), /is a link/); assert.ok(fs.existsSync(path.join(out, 'demo', 'mine')), 'nothing elsewhere is deleted');
   assert.throws(() => lib('skills').place(path.join(at, 'dev'), 'skills', [{ name: 'abc', version: '1', files: [{ path: 'SKILL.md', data: 'eA==' }] }], [], repo), /linked folder/); assert.ok(!fs.existsSync(path.join(out, 'dev')));
 });
-test('N07: one read of --help at a time, and a failed one is not kept', async () => {
+test('one read of --help at a time, and a failed one is not kept', async () => {
   const E = lib('engines'); const d = tmp('kf-help-'); const bin = path.join(d, 'cli'); const off = path.join(d, 'off'); const runs = path.join(d, 'runs'); fs.writeFileSync(bin, `#!/bin/sh\necho x >> ${runs}\n[ -e ${off} ] && exit 1\necho "--settings"\n`, { mode: 0o755 }); fs.writeFileSync(off, '');
   const n = () => fs.readFileSync(runs, 'utf8').split('x').length - 1; assert.deepEqual(await Promise.all([E.warmHelp(bin), E.warmHelp(bin)]), ['', '']); assert.equal(n(), 1, 'shared'); assert.equal(E.helpCached(bin), null); assert.equal(E.helpOf(bin), ''); assert.equal(n(), 1, 'and it does not block the server to try again');
   fs.rmSync(off); assert.match(await E.warmHelp(bin), /--settings/); fs.writeFileSync(off, ''); assert.match(await E.warmHelp(bin), /--settings/, 'a good one is kept'); assert.match(E.helpOf(bin), /--settings/);

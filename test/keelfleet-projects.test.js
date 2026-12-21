@@ -211,7 +211,7 @@ test('delete project: needs the typed name, refuses unsafe folders, then stops a
   assert.ok((await state()).projects.some((x) => x.id === p.id));
 
   // A folder inside another project is never deleted; plain Remove still keeps files.
-  const sub = path.join(REPO, 'nested'); fs.mkdirSync(sub, { recursive: true }); require('child_process').execFileSync('git', ['init', '-q'], { cwd: sub }); // a repository of its own: a part of one isn't taken (N21)
+  const sub = path.join(REPO, 'nested'); fs.mkdirSync(sub, { recursive: true }); require('child_process').execFileSync('git', ['init', '-q'], { cwd: sub }); // a repository of its own: a part of one isn't taken
   const n = (await api('POST', '/api/projects', { path: sub, name: 'nested' })).body;
   r = await api('DELETE', `/api/projects/${n.id}`, { deleteFiles: true, confirmName: 'nested' });
   assert.equal(r.status, 400); assert.match(r.body.error, /inside another project/);

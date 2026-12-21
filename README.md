@@ -33,13 +33,20 @@ One coding agent in a terminal works well. Five of them in five terminals is cha
 
 ## Quick start
 
+**Before you start**
+
+- Agents run real commands on your computer, with your access.
+- The [sandbox](#sandbox-mode) is opt-in. Permission checks are a filter, not isolation.
+- Try Keelfleet on a throwaway repository first.
+- Gemini CLI and OpenCode chat are beta.
+
 You need macOS or Linux (on Windows, use WSL), Node.js 22 or newer, git, and at least one agent CLI installed and signed in: [`claude`](https://docs.anthropic.com/en/docs/claude-code), [`codex`](https://github.com/openai/codex), [`gemini`](https://github.com/google-gemini/gemini-cli) or [`opencode`](https://opencode.ai).
 
 ```bash
 git clone https://github.com/keelfleet/keelfleet.git keelfleet
 cd keelfleet
 git checkout $(git -c versionsort.suffix=- tag -l 'v*' --sort=-v:refname | head -n 1)
-npm install
+npm ci
 npm start
 ```
 
@@ -317,7 +324,7 @@ Each teammate runs one AI engine and, optionally, one model. Pick both when you 
 | Google | Gemini CLI | `gemini-2.5-pro`, `gemini-2.5-flash` | Your Gemini CLI sign-in |
 | Cohere, Hugging Face, Aleph Alpha | OpenCode | `cohere/command-r-plus`, `huggingface/<org>/<model>` | OpenCode (`opencode auth login`, or the provider's key in your shell); Aleph Alpha through an OpenAI-compatible provider in your OpenCode config |
 
-The model goes on the engine's command line (`--model <name>`), checked so it can only contain letters, digits and `. _ - / : @`. **Keelfleet never asks for or stores API keys.** Agents don't get the secrets in your shell either. If your CLI signs in with a variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `COHERE_API_KEY` for OpenCode), add its name under **Team settings**. Changing the model restarts a running teammate, which continues from its notes and branch. For any other CLI, pick **Custom command** and put the model in the command. In `~/.keelfleet/engines.json`, `modelFlag` sets the flag an engine uses.
+The model goes on the engine's command line (`--model <name>`), checked so it can only contain letters, digits and `. _ - / : @`. **Keelfleet doesn't ask for provider credentials.** Credentials stay with each CLI or in environment variables you allow. Output masking recognises common secret formats only. Agents don't get the secrets in your shell either. If your CLI signs in with a variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `COHERE_API_KEY` for OpenCode), add its name under **Team settings**. Changing the model restarts a running teammate, which continues from its notes and branch. For any other CLI, pick **Custom command** and put the model in the command. In `~/.keelfleet/engines.json`, `modelFlag` sets the flag an engine uses.
 
 ### Engines
 
@@ -325,12 +332,13 @@ Engine adapters live in `lib/engines.js`: how to start and resume each CLI, how 
 
 ```json
 {
-  "codex": { "start": "codex --full-auto" },
   "aider": { "label": "Aider", "bin": "aider", "start": "aider", "modelFlag": "--model", "ready": "^> $" }
 }
 ```
 
 `ready` is a regular expression for the CLI's prompt, and `automated: true` marks a CLI that works without a permission prompt. For chat mode, `chatStart` is the structured command (Claude Code's default keeps every flag of its terminal command); an engine whose `start` or `flags` you replace without a `chatStart` stays in the terminal, and `"chat": false` at the top level turns chat off. A `--settings` of your own for Claude Code isn't accepted there any more, because it would replace the one that holds Keelfleet's check: put those settings in `~/.claude/settings.json`. For a one-off, pick **Custom command** when adding a teammate.
+
+> **Risky override:** a flag that skips a CLI's permission prompts, such as Codex `--full-auto`, lets the agent run commands that Keelfleet sees only afterwards. Where your Codex version has that flag, Keelfleet's own terminal command for Codex uses it, and relies on Codex's sandbox.
 
 ### Roles, playbooks and lessons
 
@@ -354,9 +362,9 @@ Keelfleet follows your system's light or dark setting until you pick a theme in 
 
 ### Sandbox mode
 
-Use Keelfleet on repositories you trust. Use sandbox mode or a container for untrusted code.
+Risk and secret checks are filters, not a security boundary. Sandbox mode restricts files and network within each platform's limits; see [SECURITY.md](SECURITY.md#sandbox-mode) and [docs/threat-model.md](docs/threat-model.md). Use a VM for untrusted code.
 
-**Team settings → Sandbox mode** turns it on for one project. macOS needs nothing extra; on Linux install the package `bubblewrap`, and look in [SECURITY.md](SECURITY.md#sandbox-mode) how far that form is tested. Each agent can then change only its own working copy and scratch folder, can't read your home folder or its teammates' copies, and reaches only its AI provider and the hosts you add there (`registry.npmjs.org` for installs, for example). Nothing starts when the sandbox doesn't hold.
+**Team settings → Sandbox mode** turns it on for one project. macOS needs nothing extra; on Linux install the package `bubblewrap`, and look in [SECURITY.md](SECURITY.md#sandbox-mode) how far that form is tested. It is meant to let each agent change only its own working copy and scratch folder, keep it out of your home folder and its teammates' copies, and let it reach only its AI provider and the hosts you add there (`registry.npmjs.org` for installs, for example). Keelfleet tests the sandbox before each start, and starts nothing when that test fails.
 
 - **Claude Code on macOS** keeps its sign-in in the Keychain, which the sandbox doesn't open. Run `claude setup-token`, start Keelfleet with the result in `CLAUDE_CODE_OAUTH_TOKEN`, and add that name under **Secret variables agents may see**.
 - **Switching it on or off starts the project's running agents again, with new conversations.** Their work, tasks and notes stay.
@@ -366,7 +374,7 @@ What it can't do is in [SECURITY.md](SECURITY.md#sandbox-mode).
 
 ### Using it at work
 
-Make sure the agent CLIs and models you use are approved by your company before pointing Keelfleet at company code. Keelfleet adds no new data flows. The one thing it downloads itself is a public skill you import, from GitHub, when you click.
+Make sure the agent CLIs and models you use are approved by your company before pointing Keelfleet at company code. Keelfleet has no hosted backend. Agents talk to their model providers, and approved actions may reach Git remotes, package registries and skill sources.
 
 ## How it's built
 
@@ -381,7 +389,7 @@ Keelfleet is a small Node.js server with a plain HTML, CSS and JavaScript front 
 | `bin/crew` | The command agents use to talk to Keelfleet |
 | `skills/defaults/` | The skills each role starts with |
 | `test/` | Unit tests for each module and an end-to-end suite that drives a real server with a fake agent CLI |
-| `docs/` | Design notes, the audit and the smoke-test checklist |
+| `docs/` | Design notes, threat model and smoke-test checklist |
 
 ```bash
 npm test

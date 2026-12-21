@@ -72,7 +72,7 @@ test('Q13: npm test runs every test file', () => {
 test('the README installs the latest release, with steps the install check can follow', () => {
   const steps = /## Quick start[^]*?```bash\n([^]*?)```/.exec(read('README.md'))[1].trim().split('\n');
   assert.match(steps[0], /^git clone https:\/\/github\.com\/\S+\.git keelfleet$/);
-  assert.equal(steps.at(-1), 'npm start'); assert.ok(steps.includes('npm install'));
+  assert.equal(steps.at(-1), 'npm start'); assert.ok(steps.includes('npm ci'));
   // Its "latest release" step picks the highest version, and does nothing at all before the first release.
   const pick = steps.find((s) => s.startsWith('git checkout')); assert.ok(pick);
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'keelfleet-tags-')); const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -91,7 +91,7 @@ test('Q3 to Q8, Q19: what the docs say about settings, files and what exists is 
   for (const n of ['KEELFLEET_TOKEN', 'KEELFLEET_CAPTAIN_STEPS', 'KEELFLEET_DEMO_START_MS', 'KEELFLEET_DEMO_INSTALL_MS', 'KEELFLEET_ALLOWED_HOSTS']) assert.ok(listed.includes(n), n);
   for (const f of ['SECURITY.md', 'README.md', 'LICENSE']) assert.ok(pkg.files.includes(f), `${f} is in the package`);
   assert.doesNotMatch(read('.github/ISSUE_TEMPLATE/bug_report.yml'), /Cinematic/); assert.doesNotMatch(read('BUILD_PLAN.md'), /competitors|Cinematic/i);
-  for (const f of ['design-chat-view', 'design-crew-lifecycle', 'design-heartbeat', 'design-project-tree', 'design-ui-overhaul', 'ui-architecture']) assert.match(read(`docs/${f}.md`), /^> History:/m, f);
+  for (const f of ['design-chat-view', 'design-crew-lifecycle', 'design-heartbeat', 'design-project-tree', 'design-ui-overhaul', 'ui-architecture']) assert.match(read(`docs/${f}.md`), /^> (History|Historical design):/m, f);
 });
 
 test('owner review, private security reports and what to run before a pull request are written down', () => {

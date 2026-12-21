@@ -1,8 +1,8 @@
 # Keelfleet UI overhaul
 
-> History: written before this was built, and kept for its reasoning. The [README](../README.md) describes how Keelfleet works now.
+> Historical design: the first UI overhaul. The [README](../README.md) describes how Keelfleet works now.
 
-Design proposal · 2af523405ba2 · Source audit of main 67f849f. No live session or browser measurements. The first screen should answer three questions in order. Which project am I in? What needs my decision? What is the team doing?
+Based on reading the source, without live sessions or browser measurements. The first screen should answer three questions in order. Which project am I in? What needs my decision? What is the team doing?
 
 ## 1. Fifteen findings
 

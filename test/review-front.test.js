@@ -1,5 +1,5 @@
-// Browser tests for the pre-launch review: what you type in the dashboard stays yours, one click does
-// one thing, and both views show the same. The ids are the findings'. Skipped without Chrome, as in test/browser.test.js.
+// Browser tests for the pre-release review: what you type in the dashboard stays yours, one click does
+// one thing, and both views show the same. The ids are historical (see CONTRIBUTING.md). Skipped without Chrome, as in test/browser.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');

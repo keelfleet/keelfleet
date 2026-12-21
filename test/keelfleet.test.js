@@ -13,7 +13,7 @@ let U, PID;
 test.before(async () => { ({ U } = await boot()); });
 test.after(stop);
 
-const sha = async (id) => String((await taskById(id)).commit).slice(0, 12); // the commit a verdict names (KF-F03)
+const sha = async (id) => String((await taskById(id)).commit).slice(0, 12); // the commit a verdict names
 test('project and a team start a few seconds apart', async () => { PID = await team(); });
 
 test('Captain\'s own prompt goes to the human; teammates\' identical prompts go to the Captain as one request', async () => {

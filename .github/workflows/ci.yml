@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS only for a release (a version tag): its minutes cost ten times as much as Linux in a private repository.
+        # Linux runs on every push and PR; macOS runs on release tags.
         os: ${{ fromJSON(startsWith(github.ref, 'refs/tags/v') && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
         node: ['22', 'lts/*'] # the oldest version package.json allows, and the current LTS
     steps:
@@ -95,7 +95,7 @@ jobs:
       - run: npm ci --ignore-scripts && npm audit signatures
       - run: bash scripts/package-check.sh
 
-  # GitHub offers CodeQL for public repositories (or with a paid add-on), so until then this is skipped.
+  # CodeQL runs once the repository is public.
   codeql:
     name: CodeQL
     if: ${{ !github.event.repository.private }}

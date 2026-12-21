@@ -24,7 +24,6 @@
     "url": "git+https://github.com/keelfleet/keelfleet.git"
   },
   "license": "MIT",
-  "author": "Anirudh Reddy Lingampally",
   "main": "server.js",
   "bin": {
     "keelfleet": "server.js",

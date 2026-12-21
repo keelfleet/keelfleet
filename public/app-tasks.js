@@ -31,7 +31,7 @@ const TASK_MIME = 'application/x-keelfleet-task';
 let dragTask = null; let boardSig = '';
 const projectTasks = () => S.tasks.filter((t) => t.projectId === projectId);
 const agentMap = () => Object.fromEntries(agents().map((a) => [a.id, a]));
-// KF-F11: an approval says which state of the task you saw.
+// An approval says which state of the task you saw.
 function patchTask(id, body) { if (body.status === 'done') body = { sig: (S.tasks.find((t) => t.id === id) || {}).sig, ...body }; return api('PATCH', `/api/tasks/${id}`, body).catch(oops); }
 function droppable(node, onDrop) {
   node.addEventListener('dragover', (e) => { if (dragTask) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; node.classList.add('drop-on'); } });

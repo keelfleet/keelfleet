@@ -66,7 +66,7 @@ It covers shell commands (whatever program reads the file, with `~`, variables, 
 
 **These checks are filters, not a sandbox.** They read commands and scripts as text. Code written to hide what it does, or a test file that `npm test` runs, can still read whatever your user can.
 
-**Use Keelfleet on repositories you trust. Use sandbox mode or a container for untrusted code.**
+**Use Keelfleet on repositories you trust. Use a virtual machine for untrusted code.**
 
 ### Sandbox mode
 
@@ -75,8 +75,8 @@ Off by default, per project, under **Team settings**. The operating system then 
 | Platform | Needs | State |
 | --- | --- | --- |
 | macOS | nothing | Tested on macOS 27.3. Apple marks the tool it uses (`sandbox-exec`) as deprecated |
-| Linux | the package `bubblewrap` | Not tried by hand. A job in CI tests it: look whether it passed before you rely on it |
-| Linux without it | Podman or Docker, and `KEELFLEET_SANDBOX_IMAGE` | **Never tested by us** |
+| Linux | the package `bubblewrap` | Covered by CI. There is a known issue with git access inside the sandbox |
+| Linux without it | Podman or Docker, and `KEELFLEET_SANDBOX_IMAGE` | **Not yet validated** |
 
 The short question Keelfleet asks an approver about a command runs outside the sandbox: an AI CLI without any tools, in an empty folder, whose answer counts only as yes or no.
 

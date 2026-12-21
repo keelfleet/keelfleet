@@ -1,8 +1,1 @@
-# Made-up test values in past commits, checked by hand. One exact finding per line: <commit>:<file>:<rule>:<line>
-721cc36be7d6913fb084be97118d7d6062fde7fb:test/limits.test.js:generic-api-key:30
-ecc07fbc27d064c4cc3e8f3e463e714d8f7d8a39:test/switch-engine.test.js:generic-api-key:14
-34a8bd56a78fdcd76224d8dfeba9191bd68c9b70:test/tokens.test.js:generic-api-key:114
-# The same values once more, as the merge commits that brought them in (git log -m)
-cda5fa569a4fc4df03a9e4829f2f752d46716c5f:test/switch-engine.test.js:generic-api-key:14
-c8e73d1108cbbf51bb91e6b291b9103d52739a49:test/limits.test.js:generic-api-key:30
-e70593596498733b769c6e38c479b016bc5ef1c7:test/limits.test.js:generic-api-key:30
+# Made-up test values that the secret scan finds, checked by hand. One exact finding per line: <commit>:<file>:<rule>:<line>

@@ -1,5 +1,5 @@
-// End-to-end tests for the second pre-launch audit. Each has a server of its own, with fakes instead
-// of the AI CLIs. The ids are the findings'.
+// End-to-end tests for the second pre-release review. Each has a server of its own, with fakes instead
+// of the AI CLIs. The ids are historical (see CONTRIBUTING.md).
 const test = require('node:test');
 const assert = require('node:assert');
 const { execFile, execFileSync } = require('child_process');

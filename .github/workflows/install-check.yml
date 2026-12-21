@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS only for a release (a version tag): its minutes cost ten times as much as Linux in a private repository.
+        # Linux runs on every PR; macOS runs on release tags.
         os: ${{ fromJSON(startsWith(github.ref, 'refs/tags/v') && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

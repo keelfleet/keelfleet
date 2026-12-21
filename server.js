@@ -108,7 +108,7 @@ app.post('/api/crew', async (req, res) => {
   if (b.agentName !== undefined && !EDIT.knownName(a, b.agentName)) {
     return res.status(401).json({ error: `crew identity mismatch: this terminal is ${b.agentName}, the token belongs to ${a.name}` });
   }
-  const often = life.quota.take(a.id, a.projectId, String(b.cmd || ''), now()); if (often) return res.status(429).set('retry-after', String(often.wait)).json({ error: often.error }); // KF-F10
+  const often = life.quota.take(a.id, a.projectId, String(b.cmd || ''), now()); if (often) return res.status(429).set('retry-after', String(often.wait)).json({ error: often.error }); // an agent in a loop is held back
   const long = LIMITS.tooLong(String(b.cmd || ''), b); // L5
   if (long) return res.status(413).json({ error: long });
   const lvl = LEVELS[a.level];
@@ -153,7 +153,7 @@ app.post('/api/crew', async (req, res) => {
     }
     case 'ask': {
       if (!text) return fail(400, 'usage: crew ask "<question>"');
-      const order = CAPTAIN.asksToInstall(text); if (order) return fail(409, `Not sent: don't ask the human to run an install. Run ${order} yourself: Keelfleet turns it into a permission request, and they answer it with one press. Was that refused, or is your question another one? Then ask without the command.`); // R-NPM
+      const order = CAPTAIN.asksToInstall(text); if (order) return fail(409, `Not sent: don't ask the human to run an install. Run ${order} yourself: Keelfleet turns it into a permission request, and they answer it with one press. Was that refused, or is your question another one? Then ask without the command.`); // an install becomes a permission request, not a job for the human
       const full = QUOTA.askError(state.questions.filter((x) => x.projectId === a.projectId && x.status === 'open'), a.id, text); if (full) return fail(409, full);
       const q = { id: id(), projectId: a.projectId, agentId: a.id, agentName: a.name, text, status: 'open', step: a.step, at: now() };
       state.questions.push(q);
@@ -209,7 +209,7 @@ app.post('/api/crew', async (req, res) => {
       const s = sessions.get(a.id); if (verdict && isChecker(a) && t.status === 'review' && !REVIEWS.wasAsked(t, a.id) && !(s && s.fromYou)) return fail(409, `You were not asked to review "${t.title}", so this doesn't count as a verdict. Did you find a real problem? Post it without PASS or FAIL. Then end your turn: Keelfleet asks you when something is yours to check.`);
       if (verdict === 'pass' && a.roleKey === 'qa' && t.status === 'review' && (t.untested || []).length && !UNTESTED.says(text)) return fail(400, `Not posted yet: say which files have no automated tests. No test names ${t.untested.slice(0, 8).join(', ')}. Post it again with "No tests: <files>" in it (or "No tests: none, <how they are covered>").`); // J3
       { const full = QUOTA.commentError(t, a.id, text, verdict); if (full) return fail(409, full); }
-      if (verdict === 'pass') { const no = await verdictError(t, text); if (no) return fail(no.status, no.error); } // KF-F03
+      if (verdict === 'pass') { const no = await verdictError(t, text); if (no) return fail(no.status, no.error); } // a PASS counts only for the commit under review
       if (verdict && s) s.verdict = true; const asked = (t.asked || {})[a.id]; const probes = verdict && asked && asked.ran && s && s.chat ? asked.ran.length : undefined;
       t.comments = t.comments || []; t.comments.push({ probes, by: a.name, byId: a.id, role: ROLES[a.roleKey].label, text, verdict, commit: verdict && t.status === 'review' ? t.commit : undefined, at: now() });
       try { PLAIN.append(path.join(keelfleetDir(p), 'reviews', `${t.id}.md`), `- [${stamp()}] ${a.name} (${ROLES[a.roleKey].label}): ${text}\n`, p.path); } catch { /* ignore */ }
@@ -375,7 +375,7 @@ app.post('/api/crew', async (req, res) => {
       // The same stage rules for approving and rejecting (lib/review.js).
       const no = REVIEW.reviewError(t, a, b.cmd, (rid) => (A(rid) || {}).name || null);
       if (no) return fail(no.status, no.error);
-      if (b.cmd === 'approve') { const old = await verdictError(t, b.commit); if (old) return fail(old.status, old.error); const gone = REVIEW.reviewError(t, a, b.cmd, (rid) => (A(rid) || {}).name || null); if (gone) return fail(gone.status, gone.error); } // KF-F03
+      if (b.cmd === 'approve') { const old = await verdictError(t, b.commit); if (old) return fail(old.status, old.error); const gone = REVIEW.reviewError(t, a, b.cmd, (rid) => (A(rid) || {}).name || null); if (gone) return fail(gone.status, gone.error); } // an approval counts only for the commit under review
       if (sessions.get(a.id)) sessions.get(a.id).verdict = true;
       if (b.cmd === 'reject') { REVIEWS.look(t, a.id, 'fail', now()); return ok(rejectTask(t, a.name, text) === 'human' ? `"${t.title}" was sent back twice before, so the human decides now, with what is still disputed. End your turn.` : `Sent "${t.title}" back.`); }
       const block = VERDICTS.approvalBlock(t); if (block) return fail(409, block); // A9

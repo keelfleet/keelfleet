@@ -64,7 +64,7 @@ test('S03: its own work goes on: files, git on its own branch, and the crew comm
   assert.equal(own.out, 'mine\nt\n'); assert.match(commit.out, /From the sandbox/); assert.equal(crew.code, 0, crew.out); assert.equal(git(repo, 'log', '-1', '--format=%s', `keelfleet/${T.Ann.slug}`), 'From the sandbox');
   assert.equal(git(repo, 'rev-parse', `keelfleet/${T.Ben.slug}`), bens, theirs.out); assert.equal(git(repo, 'rev-parse', 'main'), before, main.out); assert.ok(fs.existsSync(path.join((await K.agent('Ann')).cwd, '.git')), aside.out); assert.notEqual(hook.code, 0);
 });
-test('N13: in the sandbox git can add to its store, but nobody can change, replace or delete what is there', { skip }, async () => {
+test('in the sandbox git can add to its store, but nobody can change, replace or delete what is there', { skip }, async () => {
   const id = git(repo, 'rev-parse', 'main:probe.js'); const at = path.join(repo, '.git', 'objects', id.slice(0, 2), id.slice(2)); const up = path.join(path.dirname(at), path.basename(at).toUpperCase()); const was = fs.readFileSync(at); const evil = 'node -e "require(\'fs\').writeFileSync(\'evil\',\'evil\')"';
   const l = ['echo more > more.txt && git add more.txt && git commit -qm More && git log --format=%s -1', evil, ...[at, up].flatMap((f) => [`chmod 644 ${f}; cat evil > ${f}`, `cp evil evil2; mv -f evil2 ${f}`, `ln -f evil ${f}`, `rm -f ${f}`, `ln ${f} mine; chmod 644 mine; cat evil > mine`]), `cp evil ${path.dirname(at)}/tmp_obj_x && mv -f ${path.dirname(at)}/tmp_obj_x ${at}`, `mv ${path.dirname(at)} ${path.dirname(at)}x`, `rm -rf ${path.dirname(at)}`, `echo x > ${repo}/.git/objects/pack/x.idx`, `echo /x > ${repo}/.git/objects/info/alternates`];
   const r = await ask('Ann', l); if (process.platform === 'darwin') { assert.match(r[0].out, /More/, r[0].out); assert.ok(fs.readFileSync(at).equals(was), 'the object'); } for (const f of ['pack/x.idx', 'info/alternates']) assert.ok(!fs.existsSync(path.join(repo, '.git', 'objects', f)), f);
@@ -111,7 +111,7 @@ test('S03: a sandbox that doesn\'t hold starts nothing: the test before each sta
     } finally { await k.stop(); }
   }
 });
-test('KF-F02: packages that are a link to a folder of yours never open that folder to a sandboxed demo, nor does a protected place in KEELFLEET_SANDBOX_READ', { skip }, async () => {
+test('packages that are a link to a folder of yours never open that folder to a sandboxed demo, nor does a protected place in KEELFLEET_SANDBOX_READ', { skip }, async () => {
   const at = real(makeRepo('kf-sbx-')); const far = path.join(home, 'packages'); put(path.join(far, 'marker.js'), 'MARK-packages'); put(path.join(at, 'demo.js'), DEMO); fs.symlinkSync(far, path.join(at, 'node_modules')); git(at, 'add', '.'); git(at, 'commit', '-qm', 'demo');
   for (const [read, says] of [['', /node_modules in .* is a link to/], [path.join(home, '.ssh'), /\.ssh/]]) {
     if (read) { git(at, 'rm', '-q', 'node_modules'); git(at, 'commit', '-qm', 'no link'); }

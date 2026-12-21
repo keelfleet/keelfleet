@@ -1,8 +1,8 @@
 # Heartbeat, team pulse and idle watchdog
 
-> History: written before this was built, and kept for its reasoning. The [README](../README.md) describes how Keelfleet works now.
+> Historical design: agent heartbeat, team pulse and idle watchdog. The [README](../README.md) describes how Keelfleet works now.
 
-Feature 3 · e7f305a63644 · Proposed contract for Architect review against main 10dda7e. The server classifies activity and alerts Captain. The vanilla JS client displays that decision in both views. No build step.
+The server classifies activity and alerts Captain. The vanilla JS client displays that decision in both views. No build step.
 
 ## 1. Agent heartbeat
 

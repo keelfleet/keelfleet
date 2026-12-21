@@ -64,7 +64,7 @@ async function startServer({ env = {}, data, engines = {} } = {}) {
   // For a test that needs Claude Code installed: the last one on the PATH, so a real one, or one a test brings, comes first. In the files a login shell reads.
   if ((env.HOME || HOME) !== os.homedir()) for (const f of ['.profile', '.bash_profile', '.zprofile']) { const at = path.join(env.HOME || HOME, f); if (!fs.existsSync(at)) fs.writeFileSync(at, `export PATH="$PATH:${path.join(ROOT, 'test', 'bin')}"\n`); }
   const proc = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-    env: { ...process.env, HOME, CLAUDE_CONFIG_DIR: path.join(DATA, 'claude-home'), KEELFLEET_DATA: DATA, KEELFLEET_PORT: String(PORT), KEELFLEET_START_SPACING_MS: '300', KEELFLEET_CHECKPOINT_MIN: '0', KEELFLEET_CAPTAIN_STEPS: 'off',
+    env: { ...process.env, HOME, GIT_CONFIG_GLOBAL: path.join(env.HOME || HOME, '.gitconfig'), CLAUDE_CONFIG_DIR: path.join(DATA, 'claude-home'), KEELFLEET_DATA: DATA, KEELFLEET_PORT: String(PORT), KEELFLEET_START_SPACING_MS: '300', KEELFLEET_CHECKPOINT_MIN: '0', KEELFLEET_CAPTAIN_STEPS: 'off',
       KEELFLEET_AGENT_ENV: 'FAKE_STRUCT_LOG FAKE_NEXT_DIR FAKE_ASK_LOG FAKE_ENGINE_LOG FAKE_ACP_LOG FAKE_STRUCT_NO_CONTINUE', // what the fake CLIs read (S03)
       KEELFLEET_PROJECTS_DIR: path.join(DATA, 'projects'), ...GIT_ENV, ...env },
     stdio: 'ignore',

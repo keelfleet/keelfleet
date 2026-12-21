@@ -10,3 +10,5 @@ if (!process.env.KEELFLEET_KEEP_TMP) {
   fs.mkdtempSync = (...args) => { const d = make(...args); made.push(path.resolve(String(d))); return d; };
   process.on('exit', () => { for (const d of made.flatMap((x) => [x, `${x}-moved`])) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 2 }); } catch { /* still in use: the system clears it */ } } });
 }
+// Git gets settings of its own too: yours, or the computer's, can name programs (git-lfs, on GitHub's machines) that a test then starts.
+{ const f = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'kf-gitconfig-')), 'config'); fs.writeFileSync(f, '[user]\n\tname = t\n\temail = t@example.com\n'); process.env.GIT_CONFIG_GLOBAL = f; process.env.GIT_CONFIG_NOSYSTEM = '1'; }

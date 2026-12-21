@@ -99,6 +99,12 @@ test.describe('the pre-launch review, end to end', { concurrency: 4 }, () => {
     await ok(K.api('POST', `/api/projects/${PID}/demo`, { command: `echo ${key}; exit 1` })); const d = await until(async () => { const x = (await K.state()).projects[0].demo; return x && x.status === 'failed' ? x : null; }, 20000, 'it fails'); assert.match(d.output, /masked GitHub token/); assert.ok(!d.output.includes(key));
     const out = await require('../lib/demo').install('p1', { run: async () => ({ file: 'bash', args: ['-c', `echo ${key}; exit 1`], env: process.env }), dir: tmp('kf-inst-') }); assert.equal(out.ok, false); assert.match(out.output, /masked GitHub token/); assert.ok(!out.output.includes(key), 'what an install prints, too');
   });
+  test('a demo or an install that failed shows its last output, also when that comes after its process ended', async () => {
+    const D = require('../lib/demo'); const dir = tmp('kf-late-'); const run = (secs) => async () => ({ file: 'bash', args: ['-c', `trap "" TERM; (sleep ${secs}; echo the last words) & exit 1`], env: process.env }); // what it leaves running prints a moment later
+    const r = await D.install('late1', { run: run(0.2), dir }); assert.equal(r.ok, false); assert.match(r.output, /the last words/);
+    const said = []; await D.start('late2', { run: run(0.2), dir, onChange: (c) => said.push(c) }); await until(() => said.length, 10000, 'it fails'); assert.equal(said[0].status, 'failed'); assert.match(said[0].error, /code 1/); assert.match(said[0].output, /the last words/);
+    let pid = 0; await D.start('late3', { run: run(1.5), dir, onSpawn: (n) => { pid = n; }, onChange: (c) => said.push(c) }); await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } }, 10000, 'its process ended'); D.stop('late3'); await sleep(2300); assert.equal(said.length, 1, 'stopped meanwhile: nothing more is said');
+  });
   test('F1: a page that connects gets everything at once, unasked', async (t) => {
     const { K, PID } = await open(t); await ok(K.api('POST', '/api/tasks', { projectId: PID, title: 'One' })); await sleep(700); const a = await wsOpen(K); await until(() => a.got.length, 5000, 'the state');
     const first = JSON.parse(a.got[0]); assert.equal(first.type, 'state'); assert.equal(first.state.tasks[0].title, 'One'); assert.ok(first.state.events.length > 0, 'with its history');

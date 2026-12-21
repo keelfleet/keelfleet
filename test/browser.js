@@ -20,19 +20,50 @@ function findChrome() {
   return null;
 }
 
-async function launch(chrome, { width = 1280, height = 900 } = {}) {
+const START_MS = process.env.CI ? 30000 : 10000; // GitHub's machines can be slow to start it
+// Every Chrome runs in a process group of its own, so that nothing of it is left: not after a failed start, nor when the tests are stopped.
+const started = new Set();
+const killAll = (proc) => { started.delete(proc); if (proc.pid) { try { process.kill(-proc.pid, 'SIGKILL'); } catch { /* gone */ } } proc.stderr.destroy(); };
+process.on('exit', () => { for (const p of [...started]) killAll(p); });
+for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(sig, () => process.exit(code));
+const removeProfile = (prof) => { try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* the system clears it */ } };
+
+// One try, with a new profile and a port that Chrome picks. → { proc, prof, ws }, or an error that says what was run and what Chrome said.
+async function start(chrome, { width, height, startMs }) {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'keelfleet-chrome-'));
   // --no-sandbox only on Linux CI runners, where Chrome's sandbox can't start; these tests only open our own local page.
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--disable-gpu',
     '--disable-extensions', `--window-size=${width},${height}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'];
-  const proc = spawn(chrome, args, { stdio: 'ignore' });
-  const portFile = path.join(prof, 'DevToolsActivePort');
-  let port = null;
-  for (let i = 0; i < 100 && !port; i++) { try { port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]) || null; } catch { /* not yet */ } if (!port) await sleep(100); }
-  if (!port) { proc.kill('SIGKILL'); throw new Error('Chrome did not start'); }
-  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl, { perMessageDeflate: false });
-  await new Promise((r, j) => { ws.once('open', r); ws.once('error', j); setTimeout(() => j(new Error('DevTools did not answer')), 10000); });
+  const proc = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: true }); started.add(proc);
+  let said = ''; let ended = ''; const at = Date.now(); const left = () => Math.max(1, at + startMs - Date.now());
+  proc.stderr.setEncoding('utf8'); proc.stderr.on('data', (d) => { said = (said + d).slice(-8000); });
+  proc.on('error', (e) => { ended = e.message; }); proc.on('exit', (code, sig) => { ended = `it ended with ${sig || `code ${code}`}`; });
+  let ws = null;
+  try {
+    const portFile = path.join(prof, 'DevToolsActivePort'); let port = null;
+    while (!port) {
+      try { port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]) || null; } catch { /* not yet */ }
+      if (port) break; if (ended) throw new Error(ended); if (Date.now() - at > startMs) throw new Error('it opened no DevTools port'); await sleep(100);
+    }
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(left()) })).json();
+    const tab = list.find((t) => t.type === 'page'); if (!tab) throw new Error('it has no page open');
+    ws = new WebSocket(tab.webSocketDebuggerUrl, { perMessageDeflate: false, handshakeTimeout: Math.max(1000, left()) });
+    await new Promise((r, j) => { ws.once('open', r); ws.once('error', j); });
+    return { proc, prof, ws };
+  } catch (e) {
+    const ms = Date.now() - at; if (ws) ws.terminate(); await sleep(100); // the last of what it says
+    killAll(proc); removeProfile(prof);
+    throw new Error(`Chrome did not start: ${e.message} (after ${ms} ms)\n  command: ${[chrome, ...args].join(' ')}\n  stderr: ${said.trim().replace(/\n/g, '\n    ') || '(nothing)'}`);
+  }
+}
+
+async function launch(chrome, { width = 1280, height = 900, startMs = START_MS } = {}) {
+  const how = { width, height, startMs }; let up;
+  try { up = await start(chrome, how); } catch (first) {
+    console.error(`${first.message}\n  Trying once more.`);
+    try { up = await start(chrome, how); } catch (second) { throw new Error(`${second.message}\nThe first try: ${first.message}`); }
+  }
+  const { proc, prof, ws } = up;
   let n = 0; const waiters = new Map(); const errors = []; const dialogs = [];
   let answerDialogs = true;
   ws.on('message', (m) => {
@@ -64,7 +95,7 @@ async function launch(chrome, { width = 1280, height = 900 } = {}) {
     },
     size: (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }),
     async shot() { return Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'); },
-    async close() { try { ws.close(); } catch { /* closed */ } proc.kill('SIGTERM'); await sleep(200); fs.rmSync(prof, { recursive: true, force: true }); },
+    async close() { try { ws.close(); } catch { /* closed */ } proc.kill('SIGTERM'); await sleep(200); killAll(proc); removeProfile(prof); },
   };
   return page;
 }
